@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INT3303 · Carrier sense happens here, collisions happen there</title>
+<style>
+:root{--ink:#1A1F36;--acc:#FF6B35;--teal:#2A9D8F;--pur:#6C5CE7;--mag:#D81E5B;
+      --mut:#5A6272;--line:#E4E8EF;--tint:#F2F4F8;--dark:#141B34;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Calibri,Segoe UI,system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--dark);color:#fff;padding:18px 26px}
+header .k{font-size:12px;letter-spacing:2.5px;color:var(--acc);font-weight:700}
+header h1{margin:4px 0 0;font-family:Cambria,Georgia,serif;font-size:27px;font-weight:700}
+header p{margin:5px 0 0;font-size:14px;color:#AEB8CE;max-width:960px;line-height:1.5}
+main{padding:22px 26px 40px;max-width:1180px;margin:0 auto}
+p.sub{color:var(--mut);font-size:15px;margin:0 0 16px;line-height:1.55}
+p.sub b{color:var(--ink)}
+canvas{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:grab}
+canvas:active{cursor:grabbing}
+.dk{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:16px 0;background:var(--tint)}
+.hang{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 26px}
+label.t{display:block;font-size:13.5px;color:var(--mut);margin:0 0 3px}
+label.t b{color:var(--ink);font-size:14.5px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.buoc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;align-items:center}
+.nut{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 15px;
+  font-family:inherit;font-size:13.5px;color:var(--mut);cursor:pointer}
+.nut:hover{border-color:var(--acc);color:var(--ink)}
+.nut.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.so{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0 0}
+.o{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.o .n{font-size:11.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);font-weight:700}
+.o .v{font-size:19px;font-weight:700;margin-top:2px}
+h2{font-family:Cambria,Georgia,serif;font-size:20px;margin:26px 0 8px}
+.ghi{border-left:3px solid var(--acc);padding:2px 0 2px 14px;margin:14px 0;color:var(--mut);
+  font-size:14.5px;line-height:1.6;min-height:76px}
+.ghi b{color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0 0}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--tint);font-weight:700}
+.nguon{font-size:13px;color:var(--mut);margin:8px 0 0}
+#hnghe{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">INT3303 · SESSION 6</div>
+  <h1>Carrier sense happens at the sender, collisions happen at the receiver</h1>
+  <p>Those two places are not the same place. Both the hidden terminal and the exposed
+     terminal follow from that single mismatch. The two scenarios below are Figures 4.5a and
+     4.6 of the textbook, animated step by step. Drag any node to move it.</p>
+</header>
+<main>
+
+<p class="sub">Each node carries one circle: its <b>range</b>. Two nodes are <b>in range</b> of
+each other when each lies inside the other's circle, and a node carrier-senses by listening,
+so it detects a transmission exactly when the transmitter is in range. One circle per node,
+serving both hearing and reaching, is all either problem needs. The node letters are the ones
+the textbook uses.</p>
+
+<div class="buoc">
+  <button class="nut on" id="bAn">hidden terminal · Fig 4.5a</button>
+  <button class="nut" id="bLo">exposed terminal · Fig 4.6</button>
+  <span style="width:14px"></span>
+  <button class="nut" id="bTruoc">back</button>
+  <button class="nut" id="bSau">next step  (or press →)</button>
+  <button class="nut" id="bDau">restart</button>
+  <span style="width:14px"></span>
+  <button class="nut" id="bRts">use RTS/CTS</button>
+  <button class="nut" id="bNhay">vary the carrier sense sensitivity</button>
+  <button class="nut" id="bDung">pause the motion</button>
+</div>
+
+<div class="dk">
+  <div class="hang">
+    <div>
+      <label class="t">range, how far a transmission reaches:
+        <b><span id="vD">210</span></b></label>
+      <input type="range" id="sD" min="120" max="460" step="10" value="210">
+    </div>
+    <div id="hnghe">
+      <label class="t">how far a transmission is still <i>detected</i>:
+        <b><span id="vC">300</span></b></label>
+      <input type="range" id="sC" min="150" max="520" step="10" value="300">
+    </div>
+  </div>
+</div>
+
+<canvas id="c" width="1120" height="600"></canvas>
+
+<div class="so">
+  <div class="o"><div class="n">What carrier sense says</div><div class="v" id="oCS">—</div></div>
+  <div class="o"><div class="n">What happens at the receiver</div><div class="v" id="oRX">—</div></div>
+  <div class="o"><div class="n">Verdict</div><div class="v" id="oKQ">—</div></div>
+</div>
+
+<div class="ghi" id="loi"></div>
+
+<h2>The two failures, side by side</h2>
+
+<table>
+  <tr><th></th><th>Hidden terminal</th><th>Exposed terminal</th></tr>
+  <tr><td><b>What carrier sense says</b></td>
+      <td>idle, so go ahead</td><td>busy, so wait</td></tr>
+  <tr><td><b>What was true at the receiver</b></td>
+      <td>a transmission was already arriving there</td>
+      <td>nothing would have arrived there</td></tr>
+  <tr><td><b>The cost</b></td>
+      <td>a collision, and both frames are lost</td>
+      <td>no collision, but capacity is lost: a transmission that would have succeeded was
+          prevented</td></tr>
+  <tr><td><b>The error</b></td>
+      <td>carrier sense was <b>too optimistic</b></td>
+      <td>carrier sense was <b>too conservative</b></td></tr>
+  <tr><td><b>Does RTS/CTS fix it?</b></td>
+      <td><b>Yes.</b> The CTS comes from the receiver, so everyone near the receiver hears it
+          and defers.</td>
+      <td><b>No.</b> In 802.11 a station that hears the RTS alone also sets its NAV, so it
+          still defers.</td></tr>
+</table>
+
+<p class="nguon">Both scenarios assume free space. The textbook notes that obstacles make
+both <i>more</i> likely, since nodes that are physically close may still not hear each other,
+and that fading makes the set of nodes that hear each other change over time, even during one
+packet. It also notes that in infrastructure deployments neither problem is usually severe.</p>
+
+<h2>Why the circle is not a fixed property of the node</h2>
+
+<p class="sub">So far one circle has served for both reaching and detecting, which is how the
+textbook figures draw it. Slides 13 and 14 add one refinement: how far a node <i>detects</i> a
+transmission is not fixed by physics, it is set by the <b>sensitivity</b> of the carrier sense
+mechanism, the Clear Channel Assessment threshold. Raise the threshold and more energy is
+needed before the medium counts as busy, so the detection circle shrinks; lower it and the
+circle grows past the range at which a frame could actually be decoded. Press <b>vary the
+carrier sense sensitivity</b> to separate the two circles and get a second slider.</p>
+
+<table>
+  <tr><th>Do this</th><th>Watch</th></tr>
+  <tr><td>Hidden terminal, enlarge the detection circle</td>
+      <td>It grows until the two senders detect each other, and the hidden terminal
+          disappears with no protocol help at all. In the words of slide 13, a lower
+          threshold reduces the problem.</td></tr>
+  <tr><td>Exposed terminal, enlarge the same circle</td>
+      <td>The opposite: more nodes defer when they did not need to. One setting cannot serve
+          both, which is exactly what slide 14 states.</td></tr>
+</table>
+
+<p class="nguon">Note on vocabulary: the textbook writes CCA for the TCP Congestion Control
+Algorithm in Chapter 5, an unrelated mechanism. In this session CCA always means Clear
+Channel Assessment.</p>
+
+<script>
+(function(){
+  var C = document.getElementById('c'), g = C.getContext('2d');
+  var W = C.width, H = C.height;
+  var INK='#1A1F36', MUT='#5A6272', ACC='#FF6B35', TEAL='#2A9D8F',
+      MAG='#D81E5B', PUR='#6C5CE7';
+
+  // haiVong = false: moi nut chi co MOT vong, dung nhu hinh 4.5a va 4.6
+  // cua sach ve. Sach khong he co khai niem CCA, va noi ca hai hien tuong
+  // thuan bang "in range" voi "out of range". Vong thu hai chi bat len o
+  // phan cuoi trang, de minh hoa rieng y cua slide 13 va 14.
+  var S = { canh:'an', buoc:0, rts:false, haiVong:false, chay:true,
+            rD:210, rCCA:300, keo:null };
+  var GIO = 0;                       // mili giay ke tu khi mo trang
+  var NUT_VA = null;                 // nut dang va cham, de ha nhan xuong
+
+  // Chu cai lay dung cua sach. Moi nguoi gui mot mau rieng, de khi ve hai
+  // vung phu song cung luc thi doc duoc vong nao cua ai.
+  //   hinh 4.5a  A -> B, va C cung muon gui cho B
+  //   hinh 4.6   B -> A, va C muon gui cho D
+  var BO = {
+    an: [ {t:'A', x:360, y:300, mau:TEAL, ghi:'sending to B'},
+          {t:'B', x:560, y:300, mau:INK,  ghi:'receiver'},
+          {t:'C', x:760, y:300, mau:PUR,  ghi:'also wants to send to B'} ],
+    lo: [ {t:'A', x:310, y:300, mau:INK,  ghi:'receiver for B'},
+          {t:'B', x:510, y:300, mau:TEAL, ghi:'sending to A'},
+          {t:'C', x:710, y:300, mau:PUR,  ghi:'wants to send to D'},
+          {t:'D', x:910, y:300, mau:INK,  ghi:'receiver for C'} ]
+  };
+  var N = JSON.parse(JSON.stringify(BO.an));
+
+  function nut(t){ for (var i=0;i<N.length;i++) if (N[i].t===t) return N[i]; return null; }
+  function kc(a, b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+  function rNghe(){ return S.haiVong ? S.rCCA : S.rD; }
+  function toiDuoc(a, b){ return kc(a,b) <= S.rD; }
+  function nhanThay(a, b){ return kc(a,b) <= rNghe(); }
+
+  // ---- kich ban ----------------------------------------------------
+  // Moi buoc: {chu, phat:[ten], nghe:ten, toi:ten, ngoai:[{tu,toi}],
+  //            va:ten, cho:[ten], nhan:'RTS'}
+  function kichBan(){
+    var b = [];
+    if (S.canh === 'an'){
+      b.push({chu:'<b>A has a packet for B.</b> It listens first. Nothing is on the air, so '
+              + 'carrier sense reports the medium idle.', nghe:'A'});
+      b.push({chu:'<b>A transmits.</b> B is in range, so the packet arrives. Note how far the '
+              + 'transmission gets: C is out of range.', phat:['A'], toi:'B'});
+      if (S.rts){
+        b[1] = {chu:'<b>A sends an RTS to B.</b> It is short, and it reaches exactly as far '
+                + 'as A reaches.', phat:['A'], toi:'B', nhan:'RTS'};
+        b.push({chu:'<b>B answers with a CTS.</b> This is the move that matters: the CTS '
+                + 'leaves <b>from the receiver</b>, so it covers the area around the place '
+                + 'where a collision would occur.', phat:['B'], toi:'A', nhan:'CTS'});
+        b.push({chu:'<b>C hears that CTS</b> and sets its NAV. It now knows the medium is '
+                + 'reserved, even though it cannot hear A at all.', nghe:'C', cho:['C']});
+        b.push({chu:'<b>A sends the data and B receives it cleanly.</b> The problem was '
+                + 'solved by asking the receiver to speak, not by listening harder.',
+                phat:['A'], toi:'B', cho:['C']});
+      } else {
+        b.push({chu:'<b>C also has a packet for B, and it listens too.</b> C is out of range '
+                + 'of A, so it detects nothing. Carrier sense reports the medium idle, and it '
+                + 'is not lying: that is genuinely what C can hear.',
+                nghe:'C', phat:['A'], toi:'B', ngoai:[{tu:'A', toi:'C'}]});
+        b.push({chu:'<b>C transmits.</b> Two transmissions are now in the air at once.',
+                phat:['A','C'], toi:'B'});
+        b.push({chu:'<b>Collision at B.</b> Both packets are destroyed. Every carrier sense '
+                + 'check was carried out correctly, at the senders. The event that mattered '
+                + 'happened somewhere else.', phat:['A','C'], toi:'B', va:'B'});
+      }
+    } else {
+      b.push({chu:'<b>B has a packet for A and begins to transmit.</b>',
+              phat:['B'], toi:'A'});
+      b.push({chu:'<b>C has a packet for D, and listens first.</b> C is in range of B, so it '
+              + 'detects the transmission. Carrier sense reports the medium busy.',
+              nghe:'C', phat:['B'], toi:'A'});
+      b.push({chu:'<b>C defers.</b> It waits, and the air around D stays empty.',
+              phat:['B'], toi:'A', cho:['C']});
+      // Hai buoc tach roi, moi buoc mot vung phu song. Ve ca hai vong trong
+      // cung mot buoc thi khong doc duoc vong nao cua ai.
+      b.push({chu:'<b>Look at how far B actually reaches.</b> A is inside the circle, which '
+              + 'is why the packet arrives. <b>D is outside it</b>, so nothing B sends ever '
+              + 'arrives at D.',
+              phat:['B'], toi:'A', ngoai:[{tu:'B', toi:'D'}]});
+      b.push({chu:'<b>Now look at how far C would have reached.</b> D is inside its circle. '
+              + '<b>A is outside it</b>, so a transmission from C would never have arrived '
+              + 'at A either.',
+              phat:['C'], toi:'D', ngoai:[{tu:'C', toi:'A'}], gia:true});
+      b.push({chu:'<b>Neither receiver was ever at risk.</b> B and C should have been able to '
+              + 'transmit simultaneously. Carrier sense needlessly prevented one of them, '
+              + 'which costs network capacity rather than a packet.',
+              phat:['B','C'], ngoai:[{tu:'B', toi:'D'}, {tu:'C', toi:'A'}], gia:true});
+      if (S.rts){
+        b.push({chu:'<b>RTS/CTS does not help here.</b> C hears the RTS that B sent, and in '
+                + '802.11 hearing the RTS alone is enough to set the NAV. C defers for the '
+                + 'stated duration, exactly as before.',
+                phat:['B'], toi:'A', cho:['C']});
+      }
+    }
+    return b;
+  }
+  var KB = kichBan();
+
+  // ---- ve ----------------------------------------------------------
+  function veNut(n, sang){
+    g.beginPath(); g.arc(n.x, n.y, 22, 0, 2*Math.PI);
+    g.fillStyle = sang ? '#FFF6F2' : '#FBFCFE';
+    g.fill();
+    g.strokeStyle = n.mau; g.lineWidth = sang ? 3 : 2;
+    g.stroke();
+    g.fillStyle = n.mau; g.font = 'bold 16px Calibri';
+    g.textAlign='center'; g.textBaseline='middle';
+    g.fillText(n.t, n.x, n.y+1);
+    g.fillStyle = MUT; g.font = '12px Calibri'; g.textBaseline='alphabetic';
+    // Nut dang va cham bi cac tia sao phu len, nen ha nhan xuong duoi.
+    g.fillText(n.ghi, n.x, n.y + (n.t === NUT_VA ? 84 : 42));
+  }
+
+  function vong(n, r, mau, net, mo, nhan){
+    g.save();
+    g.beginPath(); g.arc(n.x, n.y, r, 0, 2*Math.PI);
+    if (net) g.setLineDash(net);
+    g.strokeStyle = mau; g.globalAlpha = mo; g.lineWidth = 2;
+    g.stroke();
+    g.restore();
+    if (nhan){
+      var y = n.y - r - 10;
+      if (y < 16) y = n.y + r + 20;            // vong qua to thi dat duoi
+      g.save();
+      g.fillStyle = mau; g.font = 'bold 13px Calibri';
+      g.textAlign='center'; g.textBaseline='alphabetic';
+      g.fillText(nhan, n.x, y);
+      g.restore();
+    }
+  }
+
+  // Goi tin chay doc duong truyen, de thay RO ai dang phat cho ai.
+  function xungTren(a, d, mau, mo){
+    var ang = Math.atan2(d.y-a.y, d.x-a.x);
+    var x0 = a.x + 24*Math.cos(ang), y0 = a.y + 24*Math.sin(ang);
+    var x1 = d.x - 26*Math.cos(ang), y1 = d.y - 26*Math.sin(ang);
+    var SO = 3, CHU = 1500;          // ba xung, moi vong 1,5 giay
+    for (var i=0;i<SO;i++){
+      var u = ((GIO % CHU)/CHU + i/SO) % 1;
+      g.save();
+      g.globalAlpha = mo * (0.30 + 0.70*Math.sin(Math.PI*u));
+      g.fillStyle = mau;
+      g.beginPath();
+      g.arc(x0 + (x1-x0)*u, y0 + (y1-y0)*u, 5.5, 0, 2*Math.PI);
+      g.fill();
+      g.restore();
+    }
+  }
+
+  // Song thu VAO nut dang nghe ngong. Nguoc chieu voi songLan, de phan
+  // biet ro hanh vi nghe voi hanh vi phat.
+  function songVao(n, r, mau){
+    var CHU = 2200;
+    for (var i=0;i<2;i++){
+      var u = ((GIO % CHU)/CHU + i/2) % 1;
+      g.save();
+      g.globalAlpha = 0.30 * u; g.strokeStyle = mau; g.lineWidth = 2;
+      g.beginPath(); g.arc(n.x, n.y, r*(1-u), 0, 2*Math.PI); g.stroke();
+      g.restore();
+    }
+  }
+
+  // Song lan ra tu nut dang phat, dung toi duong tron tam voi cua no.
+  function songLan(n, r, mau){
+    var CHU = 2200;
+    for (var i=0;i<2;i++){
+      var u = ((GIO % CHU)/CHU + i/2) % 1;
+      g.save();
+      g.globalAlpha = 0.26 * (1-u); g.strokeStyle = mau; g.lineWidth = 2;
+      g.beginPath(); g.arc(n.x, n.y, r*u, 0, 2*Math.PI); g.stroke();
+      g.restore();
+    }
+  }
+
+  // Cho va cham: mot ngoi sao toe ra, dap theo nhip, kem manh van bay
+  // ra bon phia. Thay cho chu "collision" dat canh nut.
+  function toe(n){
+    var CHU = 900;
+    var u   = (GIO % CHU) / CHU;
+    var nho = 27 + 7 * Math.sin(2*Math.PI*u);
+    var to  = 54 + 15 * Math.sin(2*Math.PI*u);
+    var GAI = 11;
+    g.save();
+    g.translate(n.x, n.y);
+    g.rotate(0.30 * Math.sin(2*Math.PI*u));
+    g.beginPath();
+    for (var i=0; i<GAI*2; i++){
+      var r = (i % 2 === 0) ? to : nho;
+      var a = Math.PI*i/GAI - Math.PI/2;
+      if (i === 0) g.moveTo(r*Math.cos(a), r*Math.sin(a));
+      else         g.lineTo(r*Math.cos(a), r*Math.sin(a));
+    }
+    g.closePath();
+    g.fillStyle = MAG; g.globalAlpha = 0.22; g.fill();
+    g.globalAlpha = 1; g.strokeStyle = MAG; g.lineWidth = 2.6; g.stroke();
+    g.restore();
+
+    var CHU2 = 1200;
+    for (var k=0; k<8; k++){
+      var u2 = ((GIO % CHU2)/CHU2 + k/8) % 1;
+      var a2 = 2*Math.PI*k/8 + 0.3;
+      var d  = 50 + 46*u2;
+      g.save();
+      g.globalAlpha = 0.9 * (1-u2); g.fillStyle = MAG;
+      g.beginPath();
+      g.arc(n.x + d*Math.cos(a2), n.y + d*Math.sin(a2), 3.2, 0, 2*Math.PI);
+      g.fill();
+      g.restore();
+    }
+  }
+
+  function moTen(a, d, mau, rong){
+    var ang = Math.atan2(d.y-a.y, d.x-a.x);
+    g.save();
+    g.strokeStyle = mau; g.lineWidth = rong || 2.4;
+    g.beginPath();
+    g.moveTo(a.x + 24*Math.cos(ang), a.y + 24*Math.sin(ang));
+    g.lineTo(d.x - 26*Math.cos(ang), d.y - 26*Math.sin(ang));
+    g.stroke();
+    g.restore();
+  }
+
+  // Cung cong len, de duong noi hai nut khong di xuyen qua nut nam giua.
+  function cungNgoai(a, d, nang){
+    var mx = (a.x+d.x)/2, my = (a.y+d.y)/2;
+    var cx = mx, cy = my - nang;
+    g.save();
+    g.setLineDash([5,5]); g.strokeStyle = MUT; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(cx, cy, d.x, d.y); g.stroke();
+    g.restore();
+    return { x: 0.25*a.x + 0.5*cx + 0.25*d.x, y: 0.25*a.y + 0.5*cy + 0.25*d.y };
+  }
+
+  function ve(){
+    g.clearRect(0,0,W,H);
+    g.fillStyle = '#FBFCFE'; g.fillRect(0,0,W,H);
+    var b = KB[Math.min(S.buoc, KB.length-1)] || {};
+    var phat = b.phat || [], cho = b.cho || [], ngoai = b.ngoai || [];
+
+    // Lop nen: tam voi cua TUNG nut, luon hien. Nho the nhin mot cai la
+    // doc duoc ngay nut nao trong tam nut nao, khong can doi toi buoc nut
+    // do phat. Day chinh la cach hinh 4.5 va 4.6 cua sach ve.
+    N.forEach(function(n){
+      vong(n, S.rD, MUT, [7,6], 0.26);
+      g.save();                         // vach ban kinh, nhu hinh trong sach
+      g.strokeStyle = MUT; g.globalAlpha = 0.30; g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(n.x + 24, n.y - 24);
+      g.lineTo(n.x + S.rD*0.707, n.y - S.rD*0.707);
+      g.stroke();
+      g.restore();
+    });
+
+    // vong cua nut dang nghe ngong
+    if (b.nghe){
+      var ng = nut(b.nghe);
+      g.save();
+      g.beginPath(); g.arc(ng.x, ng.y, rNghe(), 0, 2*Math.PI);
+      g.fillStyle = ACC; g.globalAlpha = 0.07; g.fill();
+      g.restore();
+      vong(ng, rNghe(), ACC, [6,5], 0.9,
+           S.haiVong ? ng.t + ' detects a transmission this far'
+                     : ng.t + ' hears this far');
+      songVao(ng, rNghe(), ACC);
+      if (S.haiVong) vong(ng, S.rD, ACC, null, 0.35);
+    }
+    // vong cua nut dang phat
+    phat.forEach(function(t){
+      var n = nut(t);
+      g.save();
+      g.beginPath(); g.arc(n.x, n.y, S.rD, 0, 2*Math.PI);
+      g.fillStyle = n.mau; g.globalAlpha = 0.09; g.fill();
+      g.restore();
+      vong(n, S.rD, n.mau, null, 0.9,
+           (phat.length > 1 || ngoai.length) ? t + ' reaches this far' : null);
+      songLan(n, S.rD, n.mau);
+      if (S.haiVong) vong(n, S.rCCA, MUT, [6,5], 0.40);
+    });
+    // mui ten toi dich
+    if (b.toi && phat.length){
+      phat.forEach(function(t){
+        var a = nut(t), d = nut(b.toi);
+        if (!a || !d || a === d) return;
+        moTen(a, d, b.va ? MAG : a.mau, 2.4);
+        // Xung giu mau cua NGUOI GUI, ke ca o buoc va cham, de thay ro
+        // hai luong khac nhau cung keo toi mot cho.
+        xungTren(a, d, a.mau, b.gia ? 0.55 : 1);
+      });
+    }
+    // nhung cap nam NGOAI tam voi cua nhau
+    ngoai.forEach(function(x, i){
+      var a = nut(x.tu), d = nut(x.toi);
+      if (!a || !d) return;
+      var p = cungNgoai(a, d, 130 + i*70);
+      g.save();
+      g.strokeStyle = MAG; g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(p.x-8, p.y-8); g.lineTo(p.x+8, p.y+8);
+      g.moveTo(p.x+8, p.y-8); g.lineTo(p.x-8, p.y+8);
+      g.stroke();
+      g.fillStyle = MAG; g.font = 'bold 12.5px Calibri'; g.textAlign='center';
+      g.fillText(d.t + ' is out of range of ' + a.t, p.x, p.y - 16);
+      g.restore();
+    });
+    // cho va cham
+    NUT_VA = b.va || null;
+    if (b.va) toe(nut(b.va));
+    // nhan RTS hay CTS
+    if (b.nhan && b.toi && phat.length){
+      var a2 = nut(phat[0]), d2 = nut(b.toi);
+      g.fillStyle = PUR; g.font = 'bold 14px Calibri'; g.textAlign='center';
+      g.fillText(b.nhan, (a2.x+d2.x)/2, (a2.y+d2.y)/2 - 12);
+    }
+    // nut cho
+    cho.forEach(function(t){
+      var n = nut(t);
+      g.fillStyle = MAG; g.font = 'bold 13px Calibri'; g.textAlign='center';
+      g.fillText('deferring', n.x, n.y - 38);
+    });
+
+    N.forEach(function(n){
+      veNut(n, phat.indexOf(n.t) >= 0 || b.nghe === n.t);
+    });
+
+    g.fillStyle = MUT; g.font = '12.5px Calibri'; g.textAlign='left';
+    g.fillText('step ' + (Math.min(S.buoc, KB.length-1)+1) + ' of ' + KB.length
+               + '   ·   drag any node to move it', 14, H-14);
+  }
+
+  // ---- so lieu -----------------------------------------------------
+  function so(){
+    var cs='—', rx='—', kq='—';
+    if (S.canh === 'an'){
+      var A=nut('A'), B=nut('B'), Cn=nut('C');
+      var nghe = nhanThay(A, Cn);
+      var caiToiB = toiDuoc(A, B) && toiDuoc(Cn, B);
+      cs = nghe ? 'C detects A: busy' : 'C detects nothing: idle';
+      rx = caiToiB ? 'both reach B' : 'not both reach B';
+      if (S.rts) kq = 'RTS/CTS in use: solved';
+      else kq = (!nghe && caiToiB) ? 'hidden terminal' : 'no hidden terminal here';
+    } else {
+      var a=nut('A'), b2=nut('B'), c2=nut('C'), d2=nut('D');
+      var nghe2 = nhanThay(b2, c2);
+      var hai = toiDuoc(c2, a) || toiDuoc(b2, d2);
+      cs = nghe2 ? 'C detects B: busy' : 'C detects nothing: idle';
+      rx = hai ? 'they would interfere' : 'they would not interfere';
+      kq = (nghe2 && !hai) ? 'exposed terminal' : 'no exposed terminal here';
+    }
+    document.getElementById('oCS').textContent = cs;
+    document.getElementById('oRX').textContent = rx;
+    document.getElementById('oKQ').textContent = kq;
+    var e = document.getElementById('oKQ');
+    e.style.color = (kq.indexOf('terminal') >= 0 && kq.indexOf('no ') < 0)
+      ? MAG : (kq.indexOf('solved') >= 0 ? TEAL : INK);
+    var L = document.getElementById('loi');
+    var b3 = KB[Math.min(S.buoc, KB.length-1)];
+    L.innerHTML = b3 ? b3.chu : '';
+    L.style.borderLeftColor = b3 && b3.va ? MAG : (b3 && b3.gia ? PUR : ACC);
+  }
+
+  function lam(){ ve(); so(); }
+  function dungLai(){ KB = kichBan(); S.buoc = 0; lam(); }
+
+  // ---- dieu khien --------------------------------------------------
+  function doiCanh(c){
+    S.canh = c;
+    N = JSON.parse(JSON.stringify(BO[c]));
+    document.getElementById('bAn').classList.toggle('on', c==='an');
+    document.getElementById('bLo').classList.toggle('on', c==='lo');
+    dungLai();
+  }
+  document.getElementById('bAn').addEventListener('click', function(){ doiCanh('an'); });
+  document.getElementById('bLo').addEventListener('click', function(){ doiCanh('lo'); });
+  document.getElementById('bSau').addEventListener('click', function(){
+    if (S.buoc < KB.length-1){ S.buoc++; lam(); }
+  });
+  document.getElementById('bTruoc').addEventListener('click', function(){
+    if (S.buoc > 0){ S.buoc--; lam(); }
+  });
+  document.getElementById('bDau').addEventListener('click', dungLai);
+  document.getElementById('bRts').addEventListener('click', function(){
+    S.rts = !S.rts;
+    this.classList.toggle('on', S.rts);
+    dungLai();
+  });
+  document.getElementById('bNhay').addEventListener('click', function(){
+    S.haiVong = !S.haiVong;
+    this.classList.toggle('on', S.haiVong);
+    document.getElementById('hnghe').style.display = S.haiVong ? 'block' : 'none';
+    if (S.haiVong && S.rCCA < S.rD){
+      S.rCCA = S.rD;
+      document.getElementById('sC').value = S.rD;
+      document.getElementById('vC').textContent = S.rD;
+    }
+    lam();
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowRight'){ e.preventDefault();
+      if (S.buoc < KB.length-1){ S.buoc++; lam(); } }
+    if (e.key === 'ArrowLeft'){ e.preventDefault();
+      if (S.buoc > 0){ S.buoc--; lam(); } }
+  });
+  document.getElementById('sD').addEventListener('input', function(){
+    S.rD = parseInt(this.value,10);
+    if (S.haiVong && S.rCCA < S.rD){ S.rCCA = S.rD;
+      document.getElementById('sC').value = S.rD;
+      document.getElementById('vC').textContent = S.rD; }
+    document.getElementById('vD').textContent = S.rD;
+    lam();
+  });
+  document.getElementById('sC').addEventListener('input', function(){
+    S.rCCA = Math.max(parseInt(this.value,10), S.rD);
+    this.value = S.rCCA;
+    document.getElementById('vC').textContent = S.rCCA;
+    lam();
+  });
+
+  // ---- keo nut -----------------------------------------------------
+  function toaDo(e){
+    var r = C.getBoundingClientRect();
+    return { x:(e.clientX-r.left)*(W/r.width), y:(e.clientY-r.top)*(H/r.height) };
+  }
+  C.addEventListener('mousedown', function(e){
+    var p = toaDo(e);
+    for (var i=0;i<N.length;i++)
+      if (Math.hypot(N[i].x-p.x, N[i].y-p.y) < 26){ S.keo = N[i]; return; }
+  });
+  C.addEventListener('mousemove', function(e){
+    if (!S.keo) return;
+    var p = toaDo(e);
+    S.keo.x = Math.max(30, Math.min(W-30, p.x));
+    S.keo.y = Math.max(40, Math.min(H-50, p.y));
+    lam();
+  });
+  window.addEventListener('mouseup', function(){ S.keo = null; });
+
+  document.getElementById('bDung').addEventListener('click', function(){
+    S.chay = !S.chay;
+    this.classList.toggle('on', !S.chay);
+    this.textContent = S.chay ? 'pause the motion' : 'resume the motion';
+  });
+
+  var moc = null;
+  function khung(t){
+    if (moc === null) moc = t;
+    if (S.chay){ GIO = t - moc; ve(); }
+    else moc = t - GIO;            // dung lai thi giu nguyen pha
+    requestAnimationFrame(khung);
+  }
+  requestAnimationFrame(khung);
+
+  doiCanh('an');
+})();
+</script>
+
+<div data-tacgia="1" style="margin:28px 0 0;padding:16px 26px;border-top:1px solid #E4E8EF;background:#F7F9FC;font-family:Calibri,Segoe UI,system-ui,sans-serif;font-size:13.5px;line-height:1.7;color:#5A6272">
+<b style="color:#1A1F36">Dr Mai Tran</b><br>
+Faculty of Information Technology<br>
+University of Engineering and Technology, Vietnam National University<br>
+<a href="mailto:mai.tran@vnu.edu.vn" style="color:#5A6272">mai.tran@vnu.edu.vn</a>
+</div>
+</main>
+</body>
+</html>

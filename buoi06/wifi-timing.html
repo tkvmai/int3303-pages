@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INT3303 · Every parameter in one WiFi exchange</title>
+<style>
+:root{--ink:#1A1F36;--acc:#FF6B35;--teal:#2A9D8F;--pur:#6C5CE7;--mag:#D81E5B;
+      --mut:#5A6272;--line:#E4E8EF;--tint:#F2F4F8;--dark:#141B34;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Calibri,Segoe UI,system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--dark);color:#fff;padding:18px 26px}
+header .k{font-size:12px;letter-spacing:2.5px;color:var(--acc);font-weight:700}
+header h1{margin:4px 0 0;font-family:Cambria,Georgia,serif;font-size:27px;font-weight:700}
+header p{margin:5px 0 0;font-size:14px;color:#AEB8CE;max-width:1000px;line-height:1.5}
+main{padding:22px 26px 40px;max-width:1220px;margin:0 auto}
+p.sub{color:var(--mut);font-size:15px;margin:0 0 16px;line-height:1.55}
+p.sub b{color:var(--ink)}
+canvas{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+.buoc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
+.nut{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 15px;
+  font-family:inherit;font-size:13.5px;color:var(--mut);cursor:pointer}
+.nut:hover{border-color:var(--acc);color:var(--ink)}
+.nut.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.nhan{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);
+  font-weight:700;margin:0 6px 0 0}
+.ghi{border-left:3px solid var(--acc);padding:2px 0 2px 14px;margin:14px 0;color:var(--mut);
+  font-size:14.5px;line-height:1.6;min-height:72px}
+.ghi b{color:var(--ink)}
+h2{font-family:Cambria,Georgia,serif;font-size:20px;margin:26px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0 0}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--tint);font-weight:700}
+td.s{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nguon{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">INT3303 · SESSION 6</div>
+  <h1>Every parameter in one WiFi exchange</h1>
+  <p>Figures 4.7 and 4.8 of the textbook, animated. One frame goes out and one acknowledgement
+     comes back, and DIFS, SIFS, the NAV, the backoff and, if you ask for it, RTS and CTS all
+     take their turn. Every interval is drawn to scale in microseconds.</p>
+</header>
+<main>
+
+<p class="sub">Read it as three timelines running together. The <b>sender</b> and the
+<b>receiver</b> take turns, and a third station that wants the channel has to work out from
+what it overhears when it may speak. Nothing here is decoration: each gap on the picture is a
+named constant with a value, and the panel under the drawing shows where that value comes
+from.</p>
+
+<div class="buoc">
+  <span class="nhan">scenario</span>
+  <button class="nut on" id="k1">basic exchange</button>
+  <button class="nut" id="k2">a third station wants the channel</button>
+  <button class="nut" id="k3">RTS and CTS</button>
+  <button class="nut" id="k4">no ACK: backoff and retry</button>
+</div>
+<div class="buoc">
+  <span class="nhan">PHY</span>
+  <button class="nut on" id="p1">802.11a/g OFDM, 54 Mbps</button>
+  <button class="nut" id="p2">802.11b DSSS, 11 Mbps</button>
+  <span style="width:18px"></span>
+  <span class="nhan">play</span>
+  <button class="nut on" id="bChay">pause</button>
+  <button class="nut" id="bLui">◀ step</button>
+  <button class="nut" id="bToi">step ▶</button>
+  <button class="nut" id="bDau">restart</button>
+  <span style="width:18px"></span>
+  <span class="nhan">speed</span>
+  <button class="nut" id="v1">slow</button>
+  <button class="nut on" id="v2">normal</button>
+  <button class="nut" id="v3">fast</button>
+</div>
+
+<canvas id="c" width="1180" height="620"></canvas>
+
+<div class="ghi" id="loi"></div>
+
+<h2>The parameters in play, and where each number comes from</h2>
+<table id="bang"></table>
+
+<h2>Three things the figure is built to show</h2>
+
+<table>
+  <tr><th>Point</th><th>Where to look</th></tr>
+  <tr><td><b>SIFS is shorter than DIFS, and that is the whole priority mechanism</b></td>
+      <td>The receiver waits only a SIFS before its ACK, so it always gets on the air before
+          any station that is waiting a full DIFS. No negotiation, no priority field: one
+          constant is smaller than another.</td></tr>
+  <tr><td><b>The PHY header goes out at a lower bit rate than the data</b></td>
+      <td>The darker block at the front of every frame. It carries the Duration value, and
+          because it is sent slowly, a station too far away to decode the data can still
+          decode the header and learn how long to keep quiet.</td></tr>
+  <tr><td><b>RTS/CTS costs four transmissions per data frame</b></td>
+      <td>Switch to the RTS and CTS scenario and watch the total time grow. The textbook
+          states plainly that this overhead is why collision avoidance <b>is not used in
+          practice</b>, even though it does solve the hidden terminal.</td></tr>
+</table>
+
+<h2>Physical and virtual carrier sense are not the same test</h2>
+
+<p class="sub">Physical carrier sense listens for energy, so it defers to <b>any</b>
+transmitter, including other protocols and, in the 2.4 GHz band, a microwave oven. Virtual
+carrier sense reads a Duration value out of a WiFi header, so it defers only to other WiFi
+devices, but it works even when the station is too far away to decode the data that follows.
+The two are checked together: a station may transmit only when both say the channel is free.</p>
+
+<p class="nguon">Timing values: SIFS and the slot time are defined per PHY, and DIFS is
+derived as SIFS + 2 slot times. The frame durations shown are computed on this page from the
+stated frame sizes and bit rates, with the PHY preamble and header added, so changing the PHY
+changes every number in the table.</p>
+
+<script>
+(function(){
+  var C = document.getElementById('c'), g = C.getContext('2d');
+  var W = C.width, H = C.height;
+  var INK='#1A1F36', MUT='#5A6272', ACC='#FF6B35', TEAL='#2A9D8F',
+      MAG='#D81E5B', PUR='#6C5CE7', LINE='#E4E8EF';
+
+  // ---- tham so tung lop vat ly -------------------------------------
+  // SIFS va slot dinh nghia rieng cho tung PHY; DIFS LUON suy ra bang
+  // SIFS + 2 slot, nen o day tinh chu khong go san.
+  var PHY = {
+    ofdm: { ten:'802.11a/g OFDM', SIFS:16, slot:9, CWmin:15,
+            tienTo:20, tienToGhi:'preamble 16 µs + SIGNAL 4 µs',
+            rData:54, rGoc:24, rGocGhi:'24 Mbps' },
+    dsss: { ten:'802.11b DSSS', SIFS:10, slot:20, CWmin:31,
+            tienTo:192, tienToGhi:'long PLCP preamble + header, sent at 1 Mbps',
+            rData:11, rGoc:2, rGocGhi:'2 Mbps' }
+  };
+  var B_DATA = 1500, B_ACK = 14, B_RTS = 20, B_CTS = 14;   // byte
+
+  function thamSo(ten){
+    var p = PHY[ten], o = {};
+    for (var k in p) o[k] = p[k];
+    o.DIFS = p.SIFS + 2*p.slot;              // dinh nghia, khong go tay
+    o.tData = p.tienTo + B_DATA*8/p.rData;
+    o.tAck  = p.tienTo + B_ACK*8/p.rGoc;
+    o.tRts  = p.tienTo + B_RTS*8/p.rGoc;
+    o.tCts  = p.tienTo + B_CTS*8/p.rGoc;
+    o.tCho  = p.SIFS + p.slot + o.tAck;      // het gio cho ACK
+    return o;
+  }
+
+  var S = { canh:'k1', phy:'ofdm', chay:false, nhip:1, bay:0, keoDai:0,
+            lui:0 };
+  var P = thamSo(S.phy);
+
+  // Backoff bốc mot lan khi dung kich ban, de con so khong nhay moi khung
+  function bocLui(cw){ return Math.floor(Math.random()*(cw+1)); }
+
+  // ---- dung kich ban -----------------------------------------------
+  // Tra ve {lan:[...], o:[...], buoc:[...], het}
+  //   lan  ten tung hang
+  //   o    cac khoi ve len: {l, k, n, a, b, pre}
+  //          k = 'khe' khoang lang, 'goi' goi tin, 'nav', 'lui', 'cho'
+  function dung(){
+    var lan, o = [], bu = [], t;
+    function G(l,k,n,a,b,pre){ o.push({l:l,k:k,n:n,a:a,b:b,pre:pre||0}); }
+    function N(t,chu){ bu.push({t:t, chu:chu}); }
+
+    var dStart = 0, dEnd = P.DIFS;
+    var da0 = dEnd, da1 = da0 + P.tData;
+    var si0 = da1, si1 = si0 + P.SIFS;
+    var ak0 = si1, ak1 = ak0 + P.tAck;
+
+    if (S.canh === 'k1' || S.canh === 'k2'){
+      lan = (S.canh === 'k1') ? ['Sender','Receiver']
+                              : ['Sender','Receiver','Other station'];
+      G('Sender','khe','DIFS', dStart, dEnd);
+      G('Sender','goi','Data', da0, da1, P.tienTo);
+      G('Receiver','khe','SIFS', si0, si1);
+      G('Receiver','goi','Ack', ak0, ak1, P.tienTo);
+
+      N(0, '<b>The sender has a frame to send.</b> Physical carrier sense '
+         + 'reports the channel idle, so it does not transmit at once: it '
+         + 'must first see the channel stay idle for a <b>DIFS</b>, which '
+         + 'is ' + P.DIFS + ' µs on this PHY.');
+      N(dEnd, '<b>DIFS has elapsed and the data frame goes out.</b> Note '
+         + 'what did not happen: nobody asked permission and nobody was '
+         + 'granted a slot. The whole access rule so far is one waiting '
+         + 'time.');
+      N(da0 + P.tienTo, '<b>The PHY header has just finished.</b> It was '
+         + 'sent at a lower bit rate than the data that follows ('
+         + P.tienToGhi + '), which is why it takes ' + fm(P.tienTo)
+         + ' µs to carry so few bits. It holds the <b>Duration</b> value, '
+         + 'and sending it slowly means a station too far away to decode '
+         + 'the data can still read it.');
+      N(da1, '<b>The data ends.</b> The receiver has the frame and the '
+         + 'CRC checks out, so it will acknowledge. It waits a <b>SIFS</b> '
+         + 'of ' + P.SIFS + ' µs, not a DIFS.');
+      N(ak0, '<b>The ACK.</b> SIFS is ' + fm(P.DIFS - P.SIFS) + ' µs '
+         + 'shorter than DIFS, so any station still counting its DIFS has '
+         + 'not finished when the ACK starts, and it sees the channel busy '
+         + 'again. That single inequality is the entire priority '
+         + 'mechanism: the ACK is never beaten to the air.');
+      N(ak1, '<b>The exchange is complete.</b> One frame cost a DIFS, the '
+         + 'frame itself, a SIFS and an ACK: ' + fm(ak1) + ' µs in total, '
+         + 'of which ' + fm(P.tData) + ' µs carried the payload.');
+
+      if (S.canh === 'k2'){
+        var nav0 = da0 + P.tienTo, nav1 = ak1;
+        var od0 = ak1, od1 = od0 + P.DIFS;
+        var ol0 = od1, ol1 = ol0 + S.lui*P.slot;
+        G('Other station','nav','NAV, must defer', nav0, nav1);
+        G('Other station','khe','DIFS', od0, od1);
+        G('Other station','lui','Backoff ' + S.lui, ol0, ol1);
+        G('Other station','goi','Data', ol1, ol1 + P.tData, P.tienTo);
+        bu.splice(2, 0, {t: nav0, chu:
+          '<b>A third station decoded that header.</b> It cannot use the '
+          + 'channel now, but it does not need to keep listening either: '
+          + 'the Duration value tells it the exchange runs for another '
+          + fm(nav1 - nav0) + ' µs, covering the data, the SIFS and the '
+          + 'ACK. It writes that into its <b>NAV</b> and treats the '
+          + 'channel as busy until the entry expires. This is '
+          + '<b>virtual</b> carrier sense: no energy is being measured.'});
+        bu.push({t: od0, chu:
+          '<b>The NAV entry has expired.</b> The third station still may '
+          + 'not transmit immediately. It waits a DIFS first, exactly as '
+          + 'the original sender did.'});
+        bu.push({t: ol0, chu:
+          '<b>Random backoff.</b> Every station that was deferring is '
+          + 'released at the same instant, so a DIFS alone would put them '
+          + 'all on the air together. Each draws a random number of slots '
+          + 'from 0 to CWmin = ' + P.CWmin + '; this one drew ' + S.lui
+          + ', which is ' + S.lui + ' × ' + P.slot + ' = '
+          + fm(S.lui*P.slot) + ' µs. The counter freezes if the channel '
+          + 'goes busy, and resumes afterwards.'});
+        bu.push({t: ol1, chu:
+          '<b>The counter reached zero, so this station transmits.</b> '
+          + 'Whichever station drew the smallest number got the channel, '
+          + 'and the others froze their counters and keep them for the '
+          + 'next round.'});
+        bu.sort(function(x,y){ return x.t - y.t; });
+      }
+      return {lan:lan, o:o, buoc:bu, het: o[o.length-1].b};
+    }
+
+    if (S.canh === 'k3'){
+      lan = ['Sender','Receiver','Near the sender','Near the receiver'];
+      var r0 = P.DIFS, r1 = r0 + P.tRts;
+      var c0 = r1 + P.SIFS, c1 = c0 + P.tCts;
+      var d0 = c1 + P.SIFS, d1 = d0 + P.tData;
+      var a0 = d1 + P.SIFS, a1 = a0 + P.tAck;
+      G('Sender','khe','DIFS', 0, r0);
+      G('Sender','goi','RTS', r0, r1, P.tienTo);
+      G('Receiver','khe','SIFS', r1, c0);
+      G('Receiver','goi','CTS', c0, c1, P.tienTo);
+      G('Sender','khe','SIFS', c1, d0);
+      G('Sender','goi','Data', d0, d1, P.tienTo);
+      G('Receiver','khe','SIFS', d1, a0);
+      G('Receiver','goi','Ack', a0, a1, P.tienTo);
+      G('Near the sender','nav','NAV set by the RTS', r0 + P.tienTo, a1);
+      G('Near the receiver','nav','NAV set by the CTS', c0 + P.tienTo, a1);
+
+      N(0, '<b>Collision avoidance.</b> The sender still waits a DIFS, '
+         + 'but instead of the data it will send a short request first.');
+      N(r0, '<b>RTS, Request to Send.</b> ' + B_RTS + ' bytes, '
+         + fm(P.tRts) + ' µs. Its Duration value covers everything still '
+         + 'to come: the CTS, the data, the ACK and the three SIFS '
+         + 'between them.');
+      N(r0 + P.tienTo, '<b>A station near the sender reads that header '
+         + 'and sets its NAV</b> for the whole ' + fm(a1 - r0 - P.tienTo)
+         + ' µs. It never hears the data itself, and does not need to.');
+      N(c0, '<b>CTS, Clear to Send.</b> This is the move that matters. '
+         + 'The CTS leaves <b>from the receiver</b>, so it reaches the '
+         + 'stations around the receiver, which is where a collision '
+         + 'would actually occur. A hidden terminal that cannot hear the '
+         + 'sender at all does hear this.');
+      N(c0 + P.tienTo, '<b>The hidden terminal sets its NAV from the '
+         + 'CTS.</b> It has no idea who is transmitting or from where. '
+         + 'It only knows the medium is reserved for another '
+         + fm(a1 - c0 - P.tienTo) + ' µs.');
+      N(d0, '<b>Only now does the data go out,</b> into a channel that '
+         + 'both neighbourhoods have agreed to leave alone.');
+      N(a1, '<b>Four transmissions for one data frame.</b> The exchange '
+         + 'took ' + fm(a1) + ' µs against ' + fm(ak1) + ' µs without '
+         + 'RTS/CTS, so ' + fm(a1 - ak1) + ' µs of pure overhead, every '
+         + 'frame, whether or not a hidden terminal exists. The textbook '
+         + 'states the consequence plainly: because of that cost, '
+         + 'collision avoidance <b>is not used in practice</b>.');
+      return {lan:lan, o:o, buoc:bu, het:a1};
+    }
+
+    // k4: khong co ACK
+    lan = ['Sender','Receiver'];
+    var q0 = P.DIFS, q1 = q0 + P.tData;
+    var w0 = q1, w1 = w0 + P.tCho;                 // het gio cho ACK
+    var e0 = w1, e1 = e0 + P.DIFS;
+    var b0 = e1, b1 = b0 + S.lui*P.slot;
+    var z0 = b1, z1 = z0 + P.tData;
+    var y0 = z1 + P.SIFS, y1 = y0 + P.tAck;
+    G('Sender','khe','DIFS', 0, q0);
+    G('Sender','goi','Data (lost)', q0, q1, P.tienTo);
+    G('Sender','cho','ACK timeout', w0, w1);
+    G('Sender','khe','DIFS', e0, e1);
+    G('Sender','lui','Backoff ' + S.lui, b0, b1);
+    G('Sender','goi','Data (retry)', z0, z1, P.tienTo);
+    G('Receiver','khe','SIFS', z1, y0);
+    G('Receiver','goi','Ack', y0, y1, P.tienTo);
+
+    N(0, '<b>The same start: carrier sense, then a DIFS.</b>');
+    N(q0, '<b>The frame goes out and is destroyed in flight,</b> by a '
+       + 'collision or by a fade. The sender has no idea. There is no '
+       + 'collision detection in wireless, so it transmits all '
+       + fm(P.tData) + ' µs of a frame that nobody will receive.');
+    N(w0, '<b>Now it waits.</b> The only evidence it will ever get is the '
+       + 'ACK that does not arrive. The timeout is SIFS + one slot + the '
+       + 'ACK duration, ' + fm(P.tCho) + ' µs: just long enough that an '
+       + 'ACK which was coming would have started.');
+    N(w1, '<b>Timeout. The frame is presumed lost.</b> The contention '
+       + 'window doubles, from ' + P.CWmin + ' to ' + (2*P.CWmin + 1)
+       + ', so the next draw is spread over twice the range. Repeated '
+       + 'failure means repeated doubling, which is what makes the '
+       + 'backoff exponential.');
+    N(b0, '<b>Backoff over the wider window,</b> this time ' + S.lui
+       + ' slots, ' + fm(S.lui*P.slot) + ' µs.');
+    N(z0, '<b>The retransmission.</b> Everything up to here was spent '
+       + 'discovering a loss that a wired station would have detected in '
+       + 'the first microseconds. That is the price of having no '
+       + 'collision detection.');
+    N(y0, '<b>The ACK arrives this time.</b> The window resets to CWmin.');
+    return {lan:lan, o:o, buoc:bu, het:y1};
+  }
+
+  function fm(x){
+    return (x >= 100) ? x.toFixed(0) : (x >= 10 ? x.toFixed(1) : x.toFixed(2));
+  }
+
+  var KB = null;
+
+  // ---- ve ----------------------------------------------------------
+  var ML = 150, MR = 40, TY = 54;        // le trai, le phai, dinh
+
+  function xcua(t){ return ML + (t/KB.het)*(W - ML - MR); }
+
+  function nenKhoi(k){
+    return k === 'goi' ? '#DCE6F7' : k === 'lui' ? '#FBD9E3'
+         : k === 'cho' ? '#F3F4F7' : '#EAF6F4';
+  }
+  function vienKhoi(k){
+    return k === 'goi' ? '#4A6FA5' : k === 'lui' ? MAG
+         : k === 'cho' ? MUT : TEAL;
+  }
+
+  function muiTenHai(x0, x1, y, mau, nhan){
+    g.save();
+    g.strokeStyle = mau; g.fillStyle = mau; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+    [[x0, 1], [x1, -1]].forEach(function(p){
+      g.beginPath();
+      g.moveTo(p[0], y); g.lineTo(p[0] + 7*p[1], y - 4);
+      g.lineTo(p[0] + 7*p[1], y + 4); g.closePath(); g.fill();
+    });
+    if (nhan){
+      g.font = 'bold 12.5px Calibri'; g.textAlign = 'center';
+      g.textBaseline = 'alphabetic';
+      var w = g.measureText(nhan).width + 8;
+      g.fillStyle = '#FBFCFE';
+      g.fillRect((x0+x1)/2 - w/2, y - 17, w, 14);
+      g.fillStyle = mau; g.fillText(nhan, (x0+x1)/2, y - 6);
+    }
+    g.restore();
+  }
+
+  function gachCheo(x, y, w, h, mau){
+    g.save();
+    g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.strokeStyle = mau; g.globalAlpha = 0.55; g.lineWidth = 1.2;
+    for (var i = -h; i < w; i += 8){
+      g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + h, y); g.stroke();
+    }
+    g.restore();
+  }
+
+  function ve(){
+    g.clearRect(0,0,W,H);
+    g.fillStyle = '#FBFCFE'; g.fillRect(0,0,W,H);
+    var n = KB.lan.length;
+    var CAO = 52, KHE = (H - TY - 86)/n;
+    var yCua = {};
+    KB.lan.forEach(function(ten, i){ yCua[ten] = TY + i*KHE + KHE/2; });
+
+    // truc thoi gian
+    var buoc = KB.het > 2000 ? 500 : KB.het > 800 ? 200 : 50;
+    g.save();
+    g.font = '11.5px Calibri'; g.textAlign = 'center'; g.fillStyle = MUT;
+    for (var t = 0; t <= KB.het; t += buoc){
+      var x = xcua(t);
+      g.strokeStyle = LINE; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, TY - 14); g.lineTo(x, H - 54); g.stroke();
+      g.fillText(t + '', x, H - 38);
+    }
+    g.fillText('µs', xcua(KB.het) + 22, H - 38);
+    g.restore();
+
+    // duong cua tung hang
+    KB.lan.forEach(function(ten){
+      var y = yCua[ten];
+      g.strokeStyle = MUT; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(ML - 10, y + CAO/2);
+      g.lineTo(W - MR, y + CAO/2); g.stroke();
+      g.fillStyle = INK; g.font = 'bold 14px Calibri';
+      g.textAlign = 'right'; g.textBaseline = 'middle';
+      g.fillText(ten, ML - 20, y + CAO/2 - 10);
+    });
+
+    KB.o.forEach(function(d){
+      var y = yCua[d.l], x0 = xcua(d.a), x1 = xcua(d.b);
+      var hien = Math.min(d.b, S.bay);
+      if (hien <= d.a) return;
+      var xh = xcua(hien);
+      if (d.k === 'khe'){
+        muiTenHai(x0, Math.min(x1, xh), y + CAO/2 - 24, ACC,
+                  d.n + '  ' + fm(d.b - d.a) + ' µs');
+        return;
+      }
+      if (d.k === 'nav'){
+        var yy = y + 8, hh = CAO - 12;
+        g.fillStyle = '#EDF2FB';
+        g.fillRect(x0, yy, xh - x0, hh);
+        gachCheo(x0, yy, xh - x0, hh, '#4A6FA5');
+        g.strokeStyle = '#4A6FA5'; g.lineWidth = 1.4;
+        g.strokeRect(x0, yy, xh - x0, hh);
+        g.fillStyle = '#2C4A77'; g.font = 'bold 13px Calibri';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        if (xh - x0 > 70) g.fillText(d.n, (x0 + Math.min(x1,xh))/2, yy + hh/2);
+        return;
+      }
+      var yb = y + 4, hb = CAO - 8;
+      g.strokeStyle = LINE; g.lineWidth = 1;
+      g.strokeRect(x0, yb, x1 - x0, hb);               // khung cho truoc
+      g.fillStyle = nenKhoi(d.k);
+      g.fillRect(x0, yb, xh - x0, hb);
+      if (d.pre){                                      // phan tien to
+        var xp = Math.min(xcua(d.a + d.pre), xh);
+        g.fillStyle = '#9FB6D8';
+        g.fillRect(x0, yb, xp - x0, hb);
+      }
+      g.strokeStyle = vienKhoi(d.k); g.lineWidth = 1.6;
+      g.strokeRect(x0, yb, xh - x0, hb);
+      g.fillStyle = vienKhoi(d.k); g.font = 'bold 13.5px Calibri';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      var rong = g.measureText(d.n).width;
+      if (xh - x0 > rong + 12){
+        g.fillText(d.n, (x0 + x1)/2, yb + hb/2);
+      } else {
+        // Khong vua thi ha xuong duoi duong cua hang, co vach noi len
+        // khoi, de khong de len khoi ben canh.
+        var xg = (x0 + x1)/2, yg = y + CAO/2 + 18;
+        g.save();
+        g.strokeStyle = vienKhoi(d.k); g.globalAlpha = 0.5; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(xg, yb + hb); g.lineTo(xg, yg - 8); g.stroke();
+        g.restore();
+        g.fillText(d.n, xg, yg);
+      }
+    });
+
+    // con tro thoi gian
+    var xc = xcua(Math.min(S.bay, KB.het));
+    g.strokeStyle = MAG; g.lineWidth = 1.6;
+    g.setLineDash([4,4]);
+    g.beginPath(); g.moveTo(xc, TY - 20); g.lineTo(xc, H - 54); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = MAG; g.font = 'bold 12.5px Calibri'; g.textAlign = 'center';
+    g.fillText(fm(Math.min(S.bay, KB.het)) + ' µs', xc, TY - 26);
+
+    // chu thich tien to
+    g.fillStyle = '#9FB6D8';
+    g.fillRect(ML, H - 24, 16, 11);
+    g.fillStyle = MUT; g.font = '12.5px Calibri';
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText('PHY header, sent at a lower bit rate, carries the Duration '
+               + 'value', ML + 24, H - 18);
+  }
+
+  // ---- loi dan va bang tham so -------------------------------------
+  function loiDan(){
+    var b = null;
+    KB.buoc.forEach(function(x){ if (S.bay >= x.t) b = x; });
+    document.getElementById('loi').innerHTML = b ? b.chu : KB.buoc[0].chu;
+  }
+
+  function bang(){
+    var r = ['<tr><th>Parameter</th><th>Value</th><th>Where it comes from'
+             + '</th></tr>'];
+    function d(a, b, c){
+      r.push('<tr><td><b>' + a + '</b></td><td class="s">' + b
+             + '</td><td>' + c + '</td></tr>');
+    }
+    d('SIFS', P.SIFS + ' µs', 'Defined by the PHY. Short enough that an '
+      + 'ACK always beats a station waiting a DIFS.');
+    d('Slot time', P.slot + ' µs', 'Defined by the PHY. The unit the '
+      + 'backoff counter counts in.');
+    d('DIFS', P.DIFS + ' µs', 'Not an independent constant: DIFS = SIFS + '
+      + '2 × slot = ' + P.SIFS + ' + 2 × ' + P.slot + '.');
+    d('CWmin', P.CWmin + ' slots', 'The backoff is a random integer from '
+      + '0 to CW. On each failure CW becomes 2CW + 1.');
+    d('PHY preamble and header', fm(P.tienTo) + ' µs', P.tienToGhi
+      + '. Sent slowly on purpose, so distant stations can still read the '
+      + 'Duration value.');
+    d('Data frame', fm(P.tData) + ' µs', B_DATA + ' bytes at '
+      + P.rData + ' Mbps, plus the preamble.');
+    d('ACK', fm(P.tAck) + ' µs', B_ACK + ' bytes at ' + P.rGocGhi
+      + ', plus the preamble.');
+    d('RTS', fm(P.tRts) + ' µs', B_RTS + ' bytes at ' + P.rGocGhi
+      + ', plus the preamble.');
+    d('CTS', fm(P.tCts) + ' µs', B_CTS + ' bytes at ' + P.rGocGhi
+      + ', plus the preamble.');
+    d('ACK timeout', fm(P.tCho) + ' µs', 'SIFS + one slot + the ACK '
+      + 'duration. The only way a sender learns that a frame was lost.');
+    d('This exchange', fm(KB.het) + ' µs', 'End to end, as drawn.');
+    document.getElementById('bang').innerHTML = r.join('');
+  }
+
+  function lam(){ ve(); loiDan(); bang(); }
+
+  function dungLai(){
+    P = thamSo(S.phy);
+    S.lui = bocLui(P.CWmin);
+    KB = dung();
+    S.keoDai = KB.het;
+    S.bay = 0;
+    lam();
+  }
+
+  // ---- dieu khien --------------------------------------------------
+  function chon(ds, id, truong, gt){
+    ds.forEach(function(x){
+      document.getElementById(x).classList.toggle('on', x === id);
+    });
+    S[truong] = gt;
+    dungLai();
+  }
+  [['k1','k1'],['k2','k2'],['k3','k3'],['k4','k4']].forEach(function(p){
+    document.getElementById(p[0]).addEventListener('click', function(){
+      chon(['k1','k2','k3','k4'], p[0], 'canh', p[1]);
+    });
+  });
+  document.getElementById('p1').addEventListener('click', function(){
+    chon(['p1','p2'], 'p1', 'phy', 'ofdm');
+  });
+  document.getElementById('p2').addEventListener('click', function(){
+    chon(['p1','p2'], 'p2', 'phy', 'dsss');
+  });
+  [['v1',0.3],['v2',1],['v3',3]].forEach(function(p){
+    document.getElementById(p[0]).addEventListener('click', function(){
+      ['v1','v2','v3'].forEach(function(x){
+        document.getElementById(x).classList.toggle('on', x === p[0]);
+      });
+      S.nhip = p[1];
+    });
+  });
+
+  var bC = document.getElementById('bChay');
+  function datChay(v){
+    S.chay = v;
+    bC.textContent = v ? 'pause' : 'play';
+    bC.classList.toggle('on', v);
+  }
+  bC.addEventListener('click', function(){
+    if (!S.chay && S.bay >= KB.het) S.bay = 0;
+    datChay(!S.chay);
+  });
+  document.getElementById('bDau').addEventListener('click', function(){
+    S.bay = 0; lam();
+  });
+
+  // Nhay con tro toi moc su kien ke tiep hoac truoc do
+  function mocs(){
+    var m = [0];
+    KB.o.forEach(function(d){ m.push(d.a); m.push(d.b); });
+    KB.buoc.forEach(function(x){ m.push(x.t); });
+    m.sort(function(a,b){ return a-b; });
+    return m.filter(function(v,i){ return i === 0 || v - m[i-1] > 1e-6; });
+  }
+  function nhay(huong){
+    datChay(false);
+    var m = mocs(), i;
+    if (huong > 0){
+      for (i = 0; i < m.length; i++) if (m[i] > S.bay + 1e-6){ S.bay = m[i]; break; }
+      if (i === m.length) S.bay = KB.het;
+    } else {
+      for (i = m.length - 1; i >= 0; i--) if (m[i] < S.bay - 1e-6){ S.bay = m[i]; break; }
+      if (i < 0) S.bay = 0;
+    }
+    lam();
+  }
+  document.getElementById('bToi').addEventListener('click', function(){ nhay(1); });
+  document.getElementById('bLui').addEventListener('click', function(){ nhay(-1); });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowRight'){ e.preventDefault(); nhay(1); }
+    if (e.key === 'ArrowLeft'){ e.preventDefault(); nhay(-1); }
+    if (e.key === ' '){ e.preventDefault(); bC.click(); }
+  });
+
+  // ---- vong lap ----------------------------------------------------
+  var truoc = null;
+  function khung(t){
+    if (truoc === null) truoc = t;
+    var dt = t - truoc; truoc = t;
+    if (S.chay){
+      // mot giay that = 1/6 thoi gian cua ca trao doi, nhan voi nhip
+      S.bay += (KB.het/6) * S.nhip * dt/1000;
+      if (S.bay >= KB.het){ S.bay = KB.het; datChay(false); }
+      lam();
+    }
+    requestAnimationFrame(khung);
+  }
+  requestAnimationFrame(khung);
+
+  dungLai();
+  datChay(true);
+
+  // Mot cua nho de kiem_wifi.js goi duoc ham dung() tu Node, khong de
+  // trang phai tu kiem lay. Trang chay binh thuong khong dung toi.
+  if (typeof window !== 'undefined')
+    window.__kiem = { dung: dung, thamSo: thamSo, PHY: PHY, S: S,
+                      kich: function(c, p){ S.canh = c; S.phy = p;
+                                            P = thamSo(p); S.lui = 3;
+                                            return dung(); },
+                      kichThuoc: { B_DATA:B_DATA, B_ACK:B_ACK,
+                                   B_RTS:B_RTS, B_CTS:B_CTS } };
+})();
+</script>
+
+<div data-tacgia="1" style="margin:28px 0 0;padding:16px 26px;border-top:1px solid #E4E8EF;background:#F7F9FC;font-family:Calibri,Segoe UI,system-ui,sans-serif;font-size:13.5px;line-height:1.7;color:#5A6272">
+<b style="color:#1A1F36">Dr Mai Tran</b><br>
+Faculty of Information Technology<br>
+University of Engineering and Technology, Vietnam National University<br>
+<a href="mailto:mai.tran@vnu.edu.vn" style="color:#5A6272">mai.tran@vnu.edu.vn</a>
+</div>
+</main>
+</body>
+</html>
