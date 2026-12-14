@@ -20,8 +20,9 @@ h2:first-child{margin-top:0}
 .card{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);
   border-radius:10px;padding:15px 18px;margin-bottom:11px;transition:border-color .15s}
 .card:hover{border-color:var(--acc)}
-.card b{font-size:17px;display:block;margin-bottom:4px}
+.card > b{font-size:17px;display:block;margin-bottom:4px}
 .card span{font-size:14.5px;color:var(--mut);line-height:1.5}
+.card span b{display:inline;font-size:inherit;color:var(--ink);font-weight:700}
 .soon{border-style:dashed;color:var(--mut);cursor:default}
 .soon:hover{border-color:var(--line)}
 footer{padding:20px 26px;border-top:1px solid var(--line);color:var(--mut);
@@ -263,6 +264,175 @@ footer{padding:20px 26px;border-top:1px solid var(--line);color:var(--mut);
     <b>một tuyến thứ hai</b> thì hai bên chỉ đâm nhau khi tình cờ rơi cùng kênh. Có nút đặt thẳng
     về cấu hình Bluetooth thật: 79 kênh, 1600 hop/s, dường như 625 µs mỗi lần dừng và
     khoảng 20 lần đâm nhau mỗi giây.</span>
+  </a>
+
+  <a class="card" href="buoi05/cdma.html">
+    <b>Tất cả cùng phát một lúc, và máy thu lôi ra được một người</b>
+    <span>Nhiều máy phát cùng dải, cùng thời điểm. Không có gì tách chúng theo thời gian,
+    không có gì tách theo tần số, thứ duy nhất phân biệt là mã. Trang bám theo <b>một bit
+    đi suốt máy thu</b>: nhân với mã, cộng các chip, nhìn dấu. Mọi con số đều tính chứ không
+    vẽ sẵn. Chỗ đáng chỉ cho sinh viên là tổng z tách được thành đúng ba số hạng, và chỉ có
+    một trong ba là thiết kế mã động tới được: số hạng người dùng khác. Để mã trực giao rồi
+    kéo số máy phát từ 1 lên 7, ô giữa <b>đứng nguyên ở 0 suốt</b>, bảy người phát không tốn
+    của máy thu một chút nào, và không phải vì máy thu lọc đi cái gì, mà vì các chip của họ
+    chấm với mã sai thì cộng lại bằng không. Chuyển sang mã chọn ngẫu nhiên thì ô giữa bắt
+    đầu lớn dần, tổng đi lang thang, đủ đông thì đổi dấu và bit đọc sai. Vặn nhiễu lên thì
+    chỉ ô thứ ba động, mã không giúp cũng không hại.</span>
+  </a>
+
+  <h2>Buổi 6: Truy nhập kênh không dây</h2>
+
+  <a class="card" href="buoi06/hidden-exposed.html">
+    <b>Cảm nhận sóng mang ở đầu phát, va chạm xảy ra ở đầu thu</b>
+    <span>Hai chỗ đó không phải một chỗ, và cả hidden terminal lẫn exposed terminal đều mọc
+    ra từ đúng một chỗ lệch ấy. Trang dựng lại hình 4.5a và 4.6 của sách, chạy theo từng
+    bước, <b>kéo được từng nút</b> để đổi hình. Mỗi nút chỉ mang một vòng tròn, vừa là tầm
+    nghe vừa là tầm tới, đúng như sách vẽ. Chỗ sinh viên hay lẫn: hai hiện tượng này ngược
+    dấu nhau, hidden là <b>cảm nhận quá lạc quan</b> nên mất cả hai khung, exposed là
+    <b>quá thận trọng</b> nên không va chạm gì nhưng mất dung lượng. Bật RTS/CTS thì nó chữa
+    được cái đầu, vì CTS phát đi <b>từ phía máy thu</b>, mà không chữa được cái sau. Phần
+    cuối tách vòng nghe khỏi vòng tới để thấy ngưỡng CCA không phải thuộc tính cố định của
+    nút: nới rộng vòng nghe thì hidden tự biến mất còn exposed nặng thêm, một giá trị không
+    phục vụ được cả hai.</span>
+  </a>
+
+  <a class="card" href="buoi06/wifi-timing.html">
+    <b>Toàn bộ tham số thời gian trong một lượt trao đổi WiFi</b>
+    <span>Hình 4.7 và 4.8 của sách, chạy động. Một khung đi ra, một ACK đi về, và DIFS,
+    SIFS, NAV, backoff, kèm RTS với CTS nếu bật, lần lượt lấy phần của mình. <b>Mọi khoảng
+    đều vẽ đúng tỉ lệ theo micro giây</b>, và thời lượng khung được tính ngay trên trang từ
+    kích thước với tốc độ bit, nên đổi giữa 802.11a/g 54 Mbps và 802.11b 11 Mbps là cả bảng
+    số đổi theo. Ba điều trang dựng ra để chỉ: <b>SIFS ngắn hơn DIFS, và đó là toàn bộ cơ
+    chế ưu tiên</b>, không có trường ưu tiên nào cả, chỉ là một hằng số nhỏ hơn một hằng số
+    khác; phần header PHY đi ở tốc độ thấp hơn phần dữ liệu nên trạm ở xa vẫn đọc được
+    Duration dù không giải mã nổi dữ liệu; và RTS/CTS tốn <b>bốn lần truyền cho một khung
+    dữ liệu</b>, đó là lý do nó không được dùng trong thực tế. Có mục riêng phân biệt cảm
+    nhận sóng mang vật lý với cảm nhận ảo, hai phép thử khác nhau và phải đúng cả hai.</span>
+  </a>
+
+  <h2>Buổi 7: Xung đột, trên dây và trong không khí</h2>
+
+  <a class="card" href="buoi07/hidden-4node.html">
+    <b>Bốn nút, một hidden terminal, chạy bằng máy trạng thái DCF thật</b>
+    <span>Trường hợp tổng quát của hình 4.5b, diễn trọn vẹn. Mọi khoảng thời gian đều do một
+    <b>máy trạng thái DCF chạy ở bước một phần tư micro giây</b> sinh ra, dùng hằng số
+    802.11a/g: SIFS 16 µs, slot 9 µs, DIFS 34 µs. Không có kịch bản vẽ tay nào, nên đổi tham
+    số là diễn biến đổi thật. C không nghe thấy A ở bất kỳ thời điểm nào mà vẫn nhường đúng,
+    và đó là việc NAV đang làm. Ba thứ nên thử trên lớp: kéo backoff của C xuống dưới 5 slot
+    thì RTS của C va vào CTS của B, <b>mất 27 µs nhưng không mất khung dữ liệu nào</b>, đúng
+    lập luận vì sao phải gửi khung ngắn trước; kéo C lại gần tới khi nghe được A thì NAV trở
+    nên thừa; đổi sang chiều B gửi A thì chính cơ chế đó làm exposed terminal nặng thêm. Có
+    con số cho thấy nếu bỏ RTS/CTS thì hai khung dữ liệu đâm nhau ở <b>166 trên 256 cặp
+    backoff</b>, nên backoff một mình không cứu được.</span>
+  </a>
+
+  <a class="card" href="buoi07/wired-collision.html">
+    <b>Xung đột trên dây thật ra xảy ra ở đâu</b>
+    <span>Ba tô-pô, cùng hai trạm, cùng một câu hỏi mỗi lần: cái gì đang bị phát hiện, và
+    phát hiện ở đâu. Trên cáp đồng trục hai tín hiệu thật sự gặp nhau trên một lõi, và bộ
+    thu phát canh <b>mức một chiều trung bình</b> của cáp. Trên đôi xoắn vào hub thì chúng
+    không bao giờ gặp nhau, vì phát và thu đi hai đôi dây riêng, <b>xung đột trở thành một
+    quyết định lấy bên trong hub</b> rồi hub phát jam ra. Vào switch thì nó biến mất hẳn, vì
+    switch đệm chứ không lặp. Một từ, ba thứ khác nhau. Trang trả lời luôn vì sao phải jam
+    thay vì lặng lẽ bỏ khung, và vì sao Ethernet có kích thước khung tối thiểu <b>64 byte,
+    tức 512 bit time</b>: đó là bản sinh đôi trên dây của window of vulnerability, cả hai
+    đều sinh ra từ việc tín hiệu cần thời gian để đi. Phần cơ chế phát hiện lấy từ IEEE
+    802.3, nằm ngoài sách, trang có ghi rõ.</span>
+  </a>
+
+  <h2>Buổi 8: Mạng tế bào</h2>
+
+  <a class="card" href="buoi08/handoff.html">
+    <b>Toàn bộ các kịch bản chuyển giao, trên một chuyến xe giữa hai trạm</b>
+    <span>Xe chạy từ trạm A sang trạm B, tín hiệu từ A yếu dần, từ B mạnh dần, và ở đâu đó
+    cuộc gọi phải đổi tay. Bốn phương án của hình 13.7a chỉ khác nhau ở <b>chỗ nào</b>, nên
+    trang vẽ cả bốn trên cùng một trục. Điều cần chỉ cho sinh viên: <b>L1 tới L4 là bốn vị
+    trí trên đường, không phải mỗi phương án một nhãn</b>, và chỉ có ba cấu trúc hình học
+    sinh ra chúng. Bốn con số không gõ tay, trang giải mô hình suy hao ngay theo Th và H
+    đang đặt, nên kéo thanh trượt là bốn mốc chạy theo. Ba nút <b>Th1, Th2, Th3</b> cho đúng
+    ba kết luận của sách: ngưỡng cao thì phương án hai trùng phương án một, ngưỡng vừa cho
+    L2, còn ngưỡng thấp đẩy ra L4 và <b>cuộc gọi mất trước khi chuyển giao kịp tới</b>. Bật
+    pha-ding rồi tắt lấy trung bình để thấy ping-pong, bật biên trễ H thì nó tắt ngay. Có
+    vòng trễ của hình 13.7b vẽ riêng với điểm làm việc chạy theo xe, và nút soft handoff cho
+    giữ cùng lúc hai đường.</span>
+  </a>
+
+  <h2>Buổi 9: Hệ thống tế bào thế hệ hai</h2>
+
+  <a class="card" href="buoi09/tdm-tdma.html">
+    <b>Cuộc gọi giữa hai người: TDMA chiều lên, TDM chiều xuống</b>
+    <span>Lan gọi Minh qua một trạm gốc có hai bộ thu phát. Lan chung <b>sóng mang 1</b> với
+    Hoa (khe 2 và khe 6), Minh chung <b>sóng mang 2</b> với Tuấn (khe 5 và khe 1); chỉ Lan và
+    Minh nói chuyện với nhau, Hoa và Tuấn có mặt để thấy hai máy chia một sóng mang bằng hai
+    khe. Mỗi tiếng nói đi <b>lên ở sóng mang và khe của người nói, xuống ở sóng mang và khe của
+    người nghe</b>, phần nối cuộc gọi ở giữa làm việc chuyển đổi. Trang đo luôn độ trễ từ
+    miệng tới tai. Dưới hình là <b>dạng sóng điều chế</b> theo chiều Lan tới Minh: máy Lan phát
+    một cụm ở khe 2 rồi im, máy Hoa ở khe 6, trạm gốc nghe hai cụm nối tiếp trên cùng tần số,
+    rồi phát xuống sóng mang 2, máy Minh chỉ giữ khe 5 còn máy Tuấn chỉ giữ khe 1. Phần tiếp
+    theo
+    vẽ cả tám cuộc gọi trên sóng mang. Chiều xuống là
+    <b>một máy phát</b>: trạm gốc lần lượt lấy 114 bit của từng cuộc gọi rồi phát thành một
+    dòng 270,833 kbps, mọi máy đều nghe nhưng mỗi máy chỉ mở máy thu đúng khe của mình. Chiều
+    lên là <b>tám máy phát</b> thay phiên trên cùng một tần số, khung lệch 3 khe nên máy không
+    bao giờ vừa phát vừa thu. Phần hai trả lời câu hỏi <b>vì sao chờ 7 khe mà cuộc gọi không
+    bị ngắt</b>: một cụm 0,577 ms mang đủ 5,0 ms tiếng nói đã mã hoá, bộ đệm phát ra đều, và
+    trong một đa khung 120 ms thì 24 × 114 = 2736 bit vào đúng bằng 120 ms × 22,8 kbps ra.
+    Có nút tắt bộ đệm để nghe cuộc gọi chỉ còn 12% thời gian. Vị trí khung điều khiển và
+    khung trống lấy từ 3GPP TS 45.002, nằm ngoài sách, trang có ghi rõ.</span>
+  </a>
+
+  <a class="card" href="buoi09/voice-to-bits.html">
+    <b>Từ giọng Minh tới tai Lan: vì sao khe thời gian không thành khoảng ngắt</b>
+    <span>Tiếng nói đi qua đủ các bước theo đúng thứ tự hình 10.15 của Stallings: cắt thành
+    <b>mảnh 20 ms</b>, mã hoá tiếng nói ra 260 bit, mã hoá kênh lên 456 bit, xen kẽ thành 8
+    phần 57 bit, mật mã 114 bit một lần, gửi trong khe 2; rồi máy Lan giải mật mã, chờ đủ 8
+    phần, giải mã, cất vào bộ đệm và phát từng mảnh liền nhau. Dòng chữ chạy theo hình cho biết
+    ngay lúc đó khe 2 có đang phát không, Lan đang nghe mảnh nào, và mảnh kế tiếp <b>sẽ xong
+    trước khi loa cần tới</b>. Đường thời gian bên dưới đặt ba hàng cạnh nhau: Minh nói liền,
+    trên không trung đứt quãng, Lan nghe liền nhưng trễ một khoảng cố định, trang tự tính ra
+    khoảng 62 ms trong mô hình. Phần <b>từng bước</b> (11 bước, bấm next) bắt đầu từ mảnh
+    #1 của cuộc gọi: 456 bit cắt thành 8 phần 57 bit, rải vào 8 cụm; bốn cụm đầu còn trống
+    một ô vì chưa có mảnh nào trước, mảnh #2 lấp vào, từ cụm 5 trở đi mỗi cụm đủ 114 bit của
+    hai mảnh. Sau đó là một cụm mất chỉ làm mỗi mảnh mất 1 phần 8, 114 bit XOR với dãy khoá,
+    xếp vào cụm thường 156,25 bit, làm ngược lại ở máy Lan, và mảnh #2 xong trước khi mảnh #1
+    phát hết.</span>
+  </a>
+
+  <a class="card" href="buoi09/incoming-call.html">
+    <b>Một cuộc gọi tới chiếc máy đang di chuyển: BTS, BSC, MSC, VLR, HLR, gateway MSC</b>
+    <span>17 bước, chạy tự động hoặc bấm từng bước. <b>Phần 1</b>: máy Lan đi qua các ô; sang
+    location area mới thì báo MSC (location update), sang MSC khác thì VLR mới báo HLR và HLR
+    xoá bản ghi ở VLR cũ; đi trong cùng LA, kể cả sang ô của BSC khác, thì không báo gì. Bảng
+    nhỏ cạnh HLR và hai VLR cho thấy mỗi cơ sở dữ liệu biết gì về Lan ở từng lúc. <b>Phần 2</b>:
+    Minh gọi tới, cuộc gọi vào gateway MSC, hỏi HLR, HLR xin VLR 2 số chuyển vùng, chuyển tới
+    MSC 2, MSC 2 hỏi VLR ra LA 4, gọi tìm (paging) ở cả bốn ô của LA 4 qua hai BSC, máy trả lời
+    từ ô C1, và đường thoại được nối. Phần location area, gateway MSC và số chuyển vùng lấy từ
+    3GPP TS 23.002, nằm ngoài sách, trang có ghi rõ.</span>
+  </a>
+
+  <a class="card" href="buoi09/wcdma-voice-data.html">
+    <b>Thoại và dữ liệu trong cùng một tín hiệu WCDMA</b>
+    <span>12 bước, chạy tự động hoặc bấm từng bước. Máy vừa gọi vừa tải trang web: bit thoại và
+    bit dữ liệu chia lên nhánh I, Q, trải phổ bằng hai mã OVSF (SF 8 và SF 4), cộng lại, nhân mã
+    scramble, điều chế QPSK thành một tín hiệu, đi qua kênh có nhiễu (chỉnh được). Phía Node B
+    giải điều chế, bỏ scramble, nhân lại từng mã và cộng chip để lấy lại hai luồng; thoại đi Iu-CS
+    tới MSC ra mạng điện thoại, dữ liệu đi Iu-PS tới SGSN, GGSN ra Internet. Cấu trúc trải phổ theo
+    3GPP TS 25.213, nằm ngoài sách, trang có ghi rõ các chỗ đơn giản hoá.</span>
+  </a>
+
+  <h2>Buổi 10: 4G LTE</h2>
+
+  <a class="card" href="buoi10/ofdma-access.html">
+    <b>OFDMA: trạm gốc chia lưới thời gian và tần số mỗi 1 ms</b>
+    <span>Một ô LTE chiều xuống, kênh 3 MHz gồm 15 khối 180 kHz, ba máy A (gần), B (giữa),
+    C (rìa ô). Mỗi subframe đi qua 6 bước, bấm từng bước hoặc chạy tự động: mỗi máy thấy kênh
+    riêng mạnh yếu theo từng khối, báo CQI, bộ lập lịch chia từng khối cho một máy và chọn
+    QPSK, 16QAM hay 64QAM, trạm gốc phát một tín hiệu OFDM, mỗi máy chỉ giữ khối của mình, rồi
+    cột vừa chia trượt vào <b>bản đồ thời gian và tần số</b>. Trong một ms các máy tách nhau
+    theo tần số, qua các ms thì theo thời gian. Đổi được ba bộ lập lịch (round robin, max
+    throughput, proportional fair) để thấy tổng tốc độ của ô và phần của máy ở rìa thay đổi
+    thế nào. Kênh và ngưỡng chuyển điều chế là minh hoạ; tốc độ là tốc độ thô 168 phần tử
+    tài nguyên mỗi khối mỗi ms.</span>
   </a>
 
   <h2>Bài thực hành</h2>

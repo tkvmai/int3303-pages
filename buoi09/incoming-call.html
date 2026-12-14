@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INT3303 · A call to a moving phone: BTS, BSC, MSC, VLR, HLR, gateway MSC</title>
+<style>
+:root{--ink:#1A1F36;--acc:#FF6B35;--teal:#2A9D8F;--mut:#5A6272;--line:#E4E8EF;--tint:#F2F4F8;--dark:#141B34;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Calibri,Segoe UI,system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--dark);color:#fff;padding:18px 26px}
+header .k{font-size:12px;letter-spacing:2.5px;color:var(--acc);font-weight:700}
+header h1{margin:4px 0 0;font-family:Cambria,Georgia,serif;font-size:27px;font-weight:700}
+header p{margin:5px 0 0;font-size:14px;color:#AEB8CE;max-width:980px;line-height:1.5}
+main{padding:22px 26px 40px;max-width:1180px;margin:0 auto}
+p.sub{color:var(--mut);font-size:15px;margin:0 0 16px;line-height:1.55}
+p.sub b{color:var(--ink)}
+canvas{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+.buoc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
+.nhan{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);font-weight:700;margin:0 6px 0 0}
+.nut{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 15px;
+  font-family:inherit;font-size:13.5px;color:var(--mut);cursor:pointer}
+.nut:hover{border-color:var(--acc);color:var(--ink)}
+.nut.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.ghi{border-left:3px solid var(--acc);padding:4px 0 4px 14px;margin:14px 0;color:var(--mut);
+  font-size:15.5px;line-height:1.6;min-height:78px}
+.ghi b{color:var(--ink)}
+.hai{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;margin:10px 0 0}
+@media (max-width:860px){.hai{grid-template-columns:1fr}}
+ol.ds{margin:0;padding-left:24px;font-size:14px;color:var(--mut);line-height:1.55}
+ol.ds li{cursor:pointer;padding:1px 4px;border-radius:5px}
+ol.ds li:hover{background:var(--tint)}
+ol.ds li.on{background:#FFF0E8;color:var(--ink);font-weight:700}
+h2{font-family:Cambria,Georgia,serif;font-size:20px;margin:26px 0 8px}
+h3{font-size:14px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);margin:12px 0 6px}
+.nguon{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0 0}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--tint)}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">INT3303 · SESSION 9</div>
+  <h1>A call to a moving phone</h1>
+  <p>Lan's phone moves through the network and keeps it informed; then Minh calls her. Every box
+     of the GSM architecture takes part: the cells and their BTSs, the BSCs, two MSCs with their
+     VLRs, the HLR, and the gateway MSC where the call enters. Step through it, or let it play.</p>
+</header>
+<main>
+
+<p class="sub">Coloured hexagons are cells, one BTS each. Cells of the same colour form one
+<b>location area</b> (LA). The small tables next to the HLR and the VLRs show what each database
+knows about Lan at this moment. Dashed arrows are signalling messages; the thick orange line at the
+end is the voice path of the call.</p>
+
+<div class="buoc">
+  <span class="nhan">mode</span>
+  <button class="nut on" data-mode="tay">step by step</button>
+  <button class="nut" data-mode="tu">auto</button>
+  <span style="width:14px"></span>
+  <button class="nut" id="bLui">&larr; back</button>
+  <button class="nut" id="bToi">next &rarr;</button>
+  <button class="nut" id="bLai">replay step</button>
+  <button class="nut" id="bDau">restart</button>
+  <span id="nhomTu" style="display:none;gap:8px;align-items:center">
+    <span style="width:14px"></span>
+    <button class="nut" id="bChay">pause</button>
+    <span class="nhan">speed</span>
+    <button class="nut" data-sp="1.6">slow</button>
+    <button class="nut on" data-sp="1">normal</button>
+    <button class="nut" data-sp="0.6">fast</button>
+  </span>
+</div>
+<p class="nguon" id="cheDo" style="margin:-4px 0 10px"></p>
+
+<canvas id="c" width="1140" height="660"></canvas>
+<div class="ghi" id="ghi"></div>
+
+<div class="hai">
+  <div><h3>Part 1: the phone moves</h3><ol class="ds" id="ds1"></ol></div>
+  <div><h3>Part 2: Minh calls Lan</h3><ol class="ds" id="ds2" start="9"></ol></div>
+</div>
+
+<h2>Who knows what</h2>
+<table>
+  <tr><th>Database or node</th><th>Knows about Lan</th><th>Updated when</th></tr>
+  <tr><td>HLR, one for the network</td><td>her identity, her services, and <b>which MSC/VLR</b> serves her now</td>
+      <td>she enters the area of another MSC</td></tr>
+  <tr><td>VLR of the serving MSC</td><td>that she is in its area, and <b>which location area</b></td>
+      <td>she enters a new location area</td></tr>
+  <tr><td>nobody</td><td><b>which cell</b> she is in</td>
+      <td>found only by paging every cell of her location area when a call arrives</td></tr>
+</table>
+
+<p class="nguon">Location areas need not follow BSC borders: LA 4 here spans cells of BSC B and BSC C,
+so moving from B4 to C1 changes nothing for the network, and paging for LA 4 goes out through both
+BSCs. Authentication and ciphering at call set-up are left out of the animation to keep it readable.</p>
+
+<p class="nguon">Sources: Stallings, <i>Wireless Communications and Networking</i>, 2nd ed., section
+10.3, p. 290 to 292: BTS, BSC (which also controls paging), MSC, HLR, VLR. <b>Outside the book</b>,
+3GPP TS 23.002: location area (3.8), MSC and VLR areas (3.10, 3.11), what the HLR stores (4.1.1.1), the
+VLR and location registration (4.1.1.2), the gateway MSC interrogating the HLR (4.1.2.2), location
+updating through the MSC to its VLR (6.4.1.1), the VLR informing the HLR, the HLR cancelling the
+previous VLR, and the roaming number given by the VLR at call set-up (6.4.1.3).</p>
+
+<script>
+(function(){
+  var cv = document.getElementById('c'), r0 = window.devicePixelRatio || 1;
+  var W = 1140, H = 660;
+  cv.width = W*r0; cv.height = H*r0;
+  var g = cv.getContext('2d'); g.setTransform(r0,0,0,r0,0,0);
+  var MUC = '#1A1F36', MO = '#5A6272', CAM = '#FF6B35', LAM = '#2C6CA8', XAM = '#9AA3B2', DO = '#C0392B';
+  function chu(s, x, y, co, mau, canh, dam){
+    g.font = (dam?'700 ':'')+co+'px Calibri, Segoe UI, sans-serif';
+    g.fillStyle = mau || MUC; g.textAlign = canh || 'left'; g.textBaseline = 'middle';
+    g.fillText(s, x, y);
+  }
+  function em(p){ return p < 0 ? 0 : p > 1 ? 1 : p*p*(3 - 2*p); }
+
+  // ---------------- so do mang ----------------
+  var R = 40, WC = Math.sqrt(3)*R, YC = 560;
+  var O = [];                                    // 12 o: A1..A4, B1..B4, C1..C4
+  var TEN = ['A1','A2','A3','A4','B1','B2','B3','B4','C1','C2','C3','C4'];
+  var LA_CUA = [1,1,2,2,3,3,4,4,4,4,5,5];
+  for (var i = 0; i < 12; i++) O.push({x: 168 + i*WC, y: YC, ten: TEN[i], la: LA_CUA[i], bsc: 'ABC'[Math.floor(i/4)]});
+  var MAU_LA = {1:'#C9DAEA', 2:'#E4EDF6', 3:'#F7CDB9', 4:'#FDE9DF', 5:'#F7CDB9'};
+  function giuaO(a, b){ var s = 0; for (var i = a; i <= b; i++) s += O[i].x; return s/(b - a + 1); }
+  var N = {
+    caller: {x:62,  y:120}, pstn: {x:200, y:120},
+    gmsc:   {x:420, y:120}, hlr:  {x:640, y:120},
+    msc1:   {x:giuaO(0,3) + 40, y:300}, vlr1: {x:giuaO(0,3) - 105, y:300},
+    msc2:   {x:giuaO(4,11), y:300}, vlr2: {x:giuaO(4,11) + 160, y:300},
+    bscA:   {x:giuaO(0,3), y:430}, bscB: {x:giuaO(4,7), y:430}, bscC: {x:giuaO(8,11), y:430}
+  };
+  function bts(i){ return {x: O[i].x, y: O[i].y - 10}; }
+  function bscCua(i){ return N['bsc' + O[i].bsc]; }
+  function mscCua(i){ return i < 4 ? N.msc1 : N.msc2; }
+
+  // ---------------- cac buoc ----------------
+  // Moi buoc: ten, giai thich, vi tri may (o) truoc/sau, tin nhan, thay doi trang thai.
+  // Tin nhan: {d: [diem...], mau, nhan, a, b (khoang thoi gian trong buoc), net (true = bao hieu)}
+  function duongLen(i, toi){ // may -> BTS -> BSC -> MSC (-> VLR)
+    var d = [mayTai(i), bts(i), bscCua(i), mscCua(i)];
+    if (toi === 'vlr') d.push(i < 4 ? N.vlr1 : N.vlr2);
+    return d;
+  }
+  function mayTai(i){ return {x: O[i].x + 14, y: O[i].y + 6}; }
+  var BUOC = [
+    {phan:1, ten:'Lan is idle in LA 2', o:[3,3], msg:[],
+     ghi:'Lan\'s phone is switched on but not in a call, in cell A4 of <b>LA 2</b>. <b>MSC 1</b> serves this area: its <b>VLR 1</b> has Lan in LA 2, and the <b>HLR</b> records that MSC 1 / VLR 1 serves her.'},
+    {phan:1, ten:'She walks into cell B1', o:[3,4], msg:[],
+     ghi:'Cell B1 broadcasts a different location area code, <b>LA 3</b>. The phone notices the change. B1 also belongs to another MSC, MSC 2, but the phone does not need to know that.'},
+    {phan:1, ten:'Location update to MSC 2', o:[4,4],
+     msg:[{d:'lenVlr', mau:LAM, nhan:'location update', a:0, b:1, net:true}],
+     sau:{vlr2:'Lan: LA 3'},
+     ghi:'The phone sends a <b>location update</b> through BTS B1 and BSC B to <b>MSC 2</b>, which stores it in its <b>VLR 2</b>: Lan is in LA 3.'},
+    {phan:1, ten:'VLR 2 tells the HLR', o:[4,4],
+     msg:[{d:[N.vlr2, {x:N.vlr2.x, y:200}, {x:N.hlr.x + 40, y:200}, N.hlr], mau:LAM, nhan:'Lan is at MSC 2', a:0, b:1, net:true}],
+     sau:{hlr:'Lan → MSC 2 / VLR 2'},
+     ghi:'Lan is new to VLR 2, so VLR 2 informs the <b>HLR</b>. The HLR now records that <b>MSC 2 / VLR 2</b> serves her.'},
+    {phan:1, ten:'The HLR cancels the old entry', o:[4,4],
+     msg:[{d:[N.hlr, {x:N.hlr.x - 40, y:200}, {x:N.vlr1.x, y:200}, N.vlr1], mau:DO, nhan:'cancel Lan', a:0, b:0.55, net:true},
+          {d:[N.hlr, {x:N.hlr.x + 40, y:200}, {x:N.vlr2.x, y:200}, N.vlr2], mau:LAM, nhan:'subscriber data', a:0.45, b:1, net:true}],
+     sau:{vlr1:'Lan not here'},
+     ghi:'The HLR tells <b>VLR 1</b> to delete Lan, and sends her subscriber data to <b>VLR 2</b>. Every entry is now consistent.'},
+    {phan:1, ten:'B1 to B2: nothing reported', o:[4,5], msg:[],
+     ghi:'Cell B2 is in the <b>same location area</b>, LA 3. The phone reports nothing; no database changes.'},
+    {phan:1, ten:'Into LA 4: update to MSC 2 only', o:[5,6],
+     msg:[{d:'lenVlr', mau:LAM, nhan:'location update', a:0.35, b:1, net:true}],
+     sau:{vlr2:'Lan: LA 4'},
+     ghi:'Cell B3 belongs to <b>LA 4</b>, still under MSC 2. The phone sends a location update; only <b>VLR 2</b> changes. The HLR is not told: it records the MSC, and the MSC has not changed.'},
+    {phan:1, ten:'B4 to C1: nothing reported', o:[6,8], msg:[],
+     ghi:'Cells B4 and C1 are both in <b>LA 4</b>, although they hang on different BSCs. A location area need not follow BSC borders. The phone reports nothing.'},
+    {phan:2, ten:'Minh dials Lan\'s number', o:[8,8],
+     msg:[{d:[N.caller, N.pstn, N.gmsc], mau:MUC, nhan:'call to Lan\'s number', a:0, b:1, net:true}],
+     ghi:'Minh calls from the fixed network. The call enters the mobile network at a <b>gateway MSC</b>. It does not know where Lan is.'},
+    {phan:2, ten:'The gateway MSC asks the HLR', o:[8,8],
+     msg:[{d:[N.gmsc, N.hlr], mau:MUC, nhan:'where is Lan?', a:0, b:1, net:true}],
+     ghi:'The gateway MSC <b>interrogates the HLR</b> that holds Lan\'s record.'},
+    {phan:2, ten:'HLR gets a roaming number from VLR 2', o:[8,8],
+     msg:[{d:[N.hlr, {x:N.hlr.x + 40, y:200}, {x:N.vlr2.x, y:200}, N.vlr2], mau:MUC, nhan:'roaming number?', a:0, b:0.5, net:true},
+          {d:[N.vlr2, {x:N.vlr2.x, y:200}, {x:N.hlr.x + 40, y:200}, N.hlr], mau:MUC, nhan:'temporary number at MSC 2', a:0.5, b:1, net:true}],
+     ghi:'The HLR knows Lan is at MSC 2 / VLR 2, and asks VLR 2 for a <b>roaming number</b>: a temporary number that routes to MSC 2.'},
+    {phan:2, ten:'HLR answers the gateway MSC', o:[8,8],
+     msg:[{d:[N.hlr, N.gmsc], mau:MUC, nhan:'route to MSC 2', a:0, b:1, net:true}],
+     ghi:'The HLR hands the roaming number to the gateway MSC.'},
+    {phan:2, ten:'The call is routed to MSC 2', o:[8,8],
+     msg:[{d:[N.gmsc, N.msc2], mau:CAM, nhan:'call set-up', a:0, b:1, net:true}],
+     ghi:'The gateway MSC routes the call to <b>MSC 2</b>, the MSC that serves Lan now.'},
+    {phan:2, ten:'MSC 2 asks its VLR', o:[8,8],
+     msg:[{d:[N.msc2, N.vlr2], mau:MUC, nhan:'which LA?', a:0, b:0.5, net:true},
+          {d:[N.vlr2, N.msc2], mau:MUC, nhan:'LA 4', a:0.5, b:1, net:true}],
+     ghi:'MSC 2 asks <b>VLR 2</b> where Lan is. The answer is a location area, <b>LA 4</b>, not a cell.'},
+    {phan:2, ten:'Paging in every cell of LA 4', o:[8,8], nhanTin:true,
+     msg:[{d:[N.msc2, N.bscB, bts(6)], mau:CAM, nhan:'paging Lan', a:0, b:0.55, net:true},
+          {d:[N.msc2, N.bscB, bts(7)], mau:CAM, nhan:'', a:0, b:0.55, net:true},
+          {d:[N.msc2, N.bscC, bts(8)], mau:CAM, nhan:'', a:0, b:0.55, net:true},
+          {d:[N.msc2, N.bscC, bts(9)], mau:CAM, nhan:'', a:0, b:0.55, net:true}],
+     goiTim:[6,7,8,9],
+     ghi:'MSC 2 sends a <b>paging</b> request through <b>BSC B and BSC C</b>, and all four BTSs of LA 4 broadcast it. Only Lan\'s phone, in C1, recognises its own identity.'},
+    {phan:2, ten:'Lan\'s phone answers from C1', o:[8,8],
+     msg:[{d:[mayTai(8), bts(8), N.bscC, N.msc2], mau:LAM, nhan:'paging response', a:0, b:1, net:true}],
+     ghi:'The phone replies through <b>BTS C1</b> and <b>BSC C</b>. Now MSC 2 knows the exact cell.'},
+    {phan:2, ten:'The call is connected', o:[8,8], thoai:true, msg:[],
+     ghi:'The voice path runs <b>Minh &rarr; fixed network &rarr; gateway MSC &rarr; MSC 2 &rarr; BSC C &rarr; BTS C1 &rarr; Lan</b>. Lan\'s phone rings. If she walks on during the call, that is a handover, not a location update.'}
+  ];
+  // trang thai sau moi buoc
+  var DAU = {hlr:'Lan → MSC 1 / VLR 1', vlr1:'Lan: LA 2', vlr2:'Lan not here'};
+  function trangThai(k){ var s = {hlr:DAU.hlr, vlr1:DAU.vlr1, vlr2:DAU.vlr2};
+    for (var i = 0; i <= k; i++) if (BUOC[i].sau) for (var c in BUOC[i].sau) s[c] = BUOC[i].sau[c];
+    return s; }
+
+  var S = {i:0, p:0, cheDo:'tay', chay:true, toc:1, cho:0};
+  var DUR = 3.2;                                   // giay moi buoc o toc do thuong
+
+  // ---------------- ve ----------------
+  function hopNut(n, ten, mau, w, h, sang){
+    g.fillStyle = sang ? '#FFF0E8' : '#F7F8FB'; g.strokeStyle = sang ? CAM : mau; g.lineWidth = sang ? 2.6 : 1.6;
+    g.beginPath(); g.roundRect(n.x - w/2, n.y - h/2, w, h, 8); g.fill(); g.stroke();
+    chu(ten, n.x, n.y, 15, mau, 'center', true);
+  }
+  function csdl(n, ten, mau, sang){
+    var w = 70, h = 40, e = 10;
+    g.fillStyle = sang ? '#FFF0E8' : '#F7F8FB'; g.strokeStyle = sang ? CAM : mau; g.lineWidth = sang ? 2.6 : 1.6;
+    g.beginPath(); g.rect(n.x - w/2, n.y - h/2, w, h); g.fill();
+    g.beginPath(); g.moveTo(n.x - w/2, n.y - h/2); g.lineTo(n.x - w/2, n.y + h/2);
+    g.moveTo(n.x + w/2, n.y - h/2); g.lineTo(n.x + w/2, n.y + h/2); g.stroke();
+    g.beginPath(); g.ellipse(n.x, n.y - h/2, w/2, e/2, 0, 0, 2*Math.PI); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(n.x, n.y + h/2, w/2, e/2, 0, 0, Math.PI); g.stroke();
+    chu(ten, n.x, n.y + 3, 15, mau, 'center', true);
+  }
+  function bang(x, y, tieu, noiDung, mau, doi){
+    g.font = '700 13px Calibri, Segoe UI, sans-serif';
+    var w = Math.max(g.measureText(noiDung).width, g.measureText(tieu).width) + 18;
+    g.fillStyle = doi ? '#FFF0E8' : '#fff'; g.strokeStyle = doi ? CAM : '#C9CFDA'; g.lineWidth = doi ? 2 : 1;
+    g.beginPath(); g.roundRect(x, y, w, 42, 6); g.fill(); g.stroke();
+    chu(tieu, x + 9, y + 12, 12, MO, 'left', true);
+    chu(noiDung, x + 9, y + 30, 13.5, mau, 'left', true);
+  }
+  function luc(x, y, r, mau, vien){
+    g.beginPath();
+    for (var k = 0; k < 6; k++){ var a = Math.PI/6 + k*Math.PI/3;
+      var px = x + r*Math.cos(a), py = y + r*Math.sin(a); if (k) g.lineTo(px, py); else g.moveTo(px, py); }
+    g.closePath(); g.fillStyle = mau; g.fill(); g.strokeStyle = vien; g.lineWidth = 2; g.stroke();
+  }
+  function cotBts(x, y, mau){
+    g.strokeStyle = mau; g.lineWidth = 1.8; g.beginPath();
+    g.moveTo(x - 6, y + 12); g.lineTo(x, y - 8); g.lineTo(x + 6, y + 12); g.moveTo(x, y - 8); g.lineTo(x, y + 2); g.stroke();
+  }
+  function may(p, sang, reo){
+    g.fillStyle = '#fff'; g.strokeStyle = CAM; g.lineWidth = 2.2;
+    g.beginPath(); g.roundRect(p.x - 7, p.y - 12, 14, 24, 3); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,107,53,0.25)'; g.fillRect(p.x - 4, p.y - 8, 8, 8);
+    chu('Lan', p.x, p.y + 22, 12.5, CAM, 'center', true);
+    if (reo){ g.strokeStyle = CAM; g.lineWidth = 1.6;
+      for (var k = 1; k <= 2; k++){ g.beginPath(); g.arc(p.x, p.y - 4, 12 + k*7, -0.9, -0.2); g.stroke();
+        g.beginPath(); g.arc(p.x, p.y - 4, 12 + k*7, Math.PI + 0.2, Math.PI + 0.9); g.stroke(); } }
+  }
+  function duong(d, mau, lw, net){
+    g.save(); g.strokeStyle = mau; g.lineWidth = lw; if (net) g.setLineDash([6,5]);
+    g.beginPath(); g.moveTo(d[0].x, d[0].y); for (var k = 1; k < d.length; k++) g.lineTo(d[k].x, d[k].y);
+    g.stroke(); g.restore();
+  }
+  function diemTren(d, t){ // diem tai ty le t tren duong gay khuc
+    var L = [], tong = 0;
+    for (var k = 1; k < d.length; k++){ var l = Math.hypot(d[k].x - d[k-1].x, d[k].y - d[k-1].y); L.push(l); tong += l; }
+    var s = t*tong;
+    for (var k2 = 0; k2 < L.length; k2++){
+      if (s <= L[k2] || k2 === L.length - 1){ var q = L[k2] ? Math.min(1, s/L[k2]) : 1;
+        return {x: d[k2].x + (d[k2+1].x - d[k2].x)*q, y: d[k2].y + (d[k2+1].y - d[k2].y)*q}; }
+      s -= L[k2];
+    }
+    return d[d.length-1];
+  }
+
+  function ve(){
+    var b = BUOC[S.i], p = S.p, st = trangThai(S.i - 1), stSau = trangThai(S.i);
+    g.clearRect(0, 0, W, H);
+    // khung vung MSC
+    [[0,3,'MSC 1 area',LAM, null],[4,11,'MSC 2 area',CAM, null]].forEach(function(v){
+      var ranh = (O[3].x + O[4].x)/2;
+      var x0 = v[0] === 0 ? O[0].x - WC/2 - 10 : ranh + 4;
+      var x1 = v[0] === 0 ? ranh - 4 : O[11].x + WC/2 + 10;
+      if (v[1] === 11) x1 = Math.max(x1, N.vlr2.x + 60);
+      g.save(); g.setLineDash([6,4]); g.strokeStyle = v[3]; g.globalAlpha = 0.6; g.lineWidth = 1.6;
+      g.beginPath(); g.roundRect(x0, 262, x1 - x0, 384, 12); g.stroke(); g.restore();
+      chu(v[2], x0 + 10, 250, 14, v[3], 'left', true);
+    });
+    // duong noi co dinh
+    g.strokeStyle = '#C9CFDA'; g.lineWidth = 1.4;
+    function noi(a, c){ g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(c.x, c.y); g.stroke(); }
+    noi(N.caller, N.pstn); noi(N.pstn, N.gmsc); noi(N.gmsc, N.hlr); noi(N.gmsc, N.msc1); noi(N.gmsc, N.msc2);
+    noi(N.msc1, N.vlr1); noi(N.msc2, N.vlr2);
+    noi(N.msc1, N.bscA); noi(N.msc2, N.bscB); noi(N.msc2, N.bscC);
+    g.save(); g.setLineDash([3,4]);
+    duong([N.hlr, {x:N.hlr.x - 40, y:200}, {x:N.vlr1.x, y:200}, N.vlr1], '#C9CFDA', 1.2, false);
+    duong([N.hlr, {x:N.hlr.x + 40, y:200}, {x:N.vlr2.x, y:200}, N.vlr2], '#C9CFDA', 1.2, false);
+    g.restore();
+    for (var i = 0; i < 12; i++){ var c = bscCua(i); noi(c, bts(i)); }
+    // o
+    var goiTim = b.goiTim || [];
+    for (var j = 0; j < 12; j++){
+      var dangGoi = goiTim.indexOf(j) >= 0 && p > 0.45;
+      luc(O[j].x, O[j].y, R - 1, MAU_LA[O[j].la], dangGoi ? CAM : '#fff');
+      cotBts(O[j].x, O[j].y - 12, '#5A6272');
+      chu(O[j].ten, O[j].x - 18, O[j].y + 20, 11.5, MO, 'center', true);
+      if (dangGoi){ g.strokeStyle = 'rgba(255,107,53,' + (0.9 - 0.6*((p*3) % 1)) + ')'; g.lineWidth = 2;
+        g.beginPath(); g.arc(O[j].x, O[j].y - 20, 10 + 18*((p*3) % 1), Math.PI*1.1, Math.PI*1.9); g.stroke(); }
+    }
+    // nhan LA
+    [[0,1],[2,3],[4,5],[6,9],[10,11]].forEach(function(v, k){
+      chu('LA ' + (k + 1), giuaO(v[0], v[1]), YC + R + 20, 14, MUC, 'center', true);
+    });
+    // duong thoai, ve truoc cac nut de nut che len
+    if (b.thoai){
+      var dt = [N.caller, N.pstn, N.gmsc, N.msc2, N.bscC, bts(8), mayTai(8)];
+      g.save(); g.globalAlpha = em(p*2); duong(dt, CAM, 6, false); g.restore();
+    }
+    // nut
+    var sang = {};
+    (b.msg || []).forEach(function(m){ if (p >= m.a && p <= m.b + 0.05){ var d = layDuong(m); sang[JSON.stringify(d[d.length-1])] = 1; } });
+    function sangNut(n){ return !!sang[JSON.stringify(n)]; }
+    g.fillStyle = '#F7F8FB'; g.strokeStyle = MUC; g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(N.pstn.x, N.pstn.y, 62, 26, 0, 0, 2*Math.PI); g.fill(); g.stroke();
+    chu('fixed network', N.pstn.x, N.pstn.y, 13.5, MUC, 'center', true);
+    g.fillStyle = '#fff'; g.strokeStyle = MUC; g.beginPath(); g.roundRect(N.caller.x - 9, N.caller.y - 15, 18, 30, 4); g.fill(); g.stroke();
+    chu('Minh', N.caller.x, N.caller.y + 30, 12.5, MUC, 'center', true);
+    hopNut(N.gmsc, 'gateway MSC', MUC, 140, 44, sangNut(N.gmsc));
+    csdl(N.hlr, 'HLR', MUC, sangNut(N.hlr));
+    hopNut(N.msc1, 'MSC 1', LAM, 100, 40, sangNut(N.msc1));
+    hopNut(N.msc2, 'MSC 2', CAM, 100, 40, sangNut(N.msc2));
+    csdl(N.vlr1, 'VLR 1', LAM, sangNut(N.vlr1));
+    csdl(N.vlr2, 'VLR 2', CAM, sangNut(N.vlr2));
+    hopNut(N.bscA, 'BSC A', LAM, 86, 34, sangNut(N.bscA));
+    hopNut(N.bscB, 'BSC B', CAM, 86, 34, sangNut(N.bscB));
+    hopNut(N.bscC, 'BSC C', CAM, 86, 34, sangNut(N.bscC));
+    // bang du lieu
+    var sau = b.sau || {}, xong = p > 0.98;
+    function noiDung(k){ return (xong && sau[k] !== undefined) ? sau[k] : st[k]; }
+    bang(N.hlr.x + 46, N.hlr.y - 22, 'HLR record', noiDung('hlr'), MUC, xong && sau.hlr !== undefined);
+    bang(N.vlr1.x - 36, N.vlr1.y + 30, 'VLR 1 record', noiDung('vlr1'), LAM, xong && sau.vlr1 !== undefined);
+    bang(N.vlr2.x - 46, N.vlr2.y + 30, 'VLR 2 record', noiDung('vlr2'), CAM, xong && sau.vlr2 !== undefined);
+    // tin nhan
+    (b.msg || []).forEach(function(m){
+      var d = layDuong(m), q = (p - m.a)/(m.b - m.a);
+      if (q <= 0) return;
+      duong(d, m.mau, 2, true);
+      if (q < 1){
+        var pt = diemTren(d, em(q));
+        g.fillStyle = m.mau; g.beginPath(); g.arc(pt.x, pt.y, 7, 0, 2*Math.PI); g.fill();
+        if (m.nhan){
+          g.font = '700 13px Calibri, Segoe UI, sans-serif';
+          var w = g.measureText(m.nhan).width + 12;
+          g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(pt.x + 10, pt.y - 22, w, 20);
+          chu(m.nhan, pt.x + 16, pt.y - 12, 13, m.mau, 'left', true);
+        }
+      }
+    });
+    // may cua Lan
+    var oa = b.o[0], ob = b.o[1], qm = em(p*1.2);
+    var pm = {x: mayTai(oa).x + (mayTai(ob).x - mayTai(oa).x)*qm, y: mayTai(oa).y + (mayTai(ob).y - mayTai(oa).y)*qm};
+    may(pm, false, b.thoai || (b.goiTim && p > 0.5));
+    // tieu de buoc
+    chu('Step ' + (S.i + 1) + ' of ' + BUOC.length + ':  ' + b.ten, 20, 24, 17, MUC, 'left', true);
+    chu(b.phan === 1 ? 'Part 1: the phone moves' : 'Part 2: Minh calls Lan', 20, 48, 13.5, MO, 'left', true);
+  }
+  function layDuong(m){
+    if (m.d === 'lenVlr'){ var i = BUOC[S.i].o[1]; return duongLen(i, 'vlr'); }
+    return m.d;
+  }
+
+  // ---------------- dieu khien ----------------
+  var ds1 = document.getElementById('ds1'), ds2 = document.getElementById('ds2');
+  BUOC.forEach(function(b, k){
+    var li = document.createElement('li'); li.textContent = b.ten; li.dataset.k = k;
+    li.onclick = function(){ chon(k); }; (b.phan === 1 ? ds1 : ds2).appendChild(li);
+  });
+  function chon(k, giu){
+    S.i = Math.max(0, Math.min(BUOC.length - 1, k)); S.p = 0; S.cho = 0;
+    document.getElementById('ghi').innerHTML = BUOC[S.i].ghi;
+    document.querySelectorAll('ol.ds li').forEach(function(li){ li.classList.toggle('on', +li.dataset.k === S.i); });
+  }
+  // Mai chot 2026-12-13: hai che do tach rieng. "step by step": moi buoc chay
+  // mot lan roi dung, chi sang buoc sau khi bam next. "auto": tu sang buoc,
+  // co ba toc do va nut tam dung.
+  var bChay = document.getElementById('bChay');
+  function nutChay(){ bChay.textContent = S.chay ? 'pause' : 'play'; bChay.classList.toggle('on', !S.chay); }
+  function datCheDo(m){
+    S.cheDo = m; S.chay = true; S.cho = 0;
+    document.querySelectorAll('[data-mode]').forEach(function(b){ b.classList.toggle('on', b.dataset.mode === m); });
+    document.getElementById('nhomTu').style.display = m === 'tu' ? 'inline-flex' : 'none';
+    document.getElementById('cheDo').textContent = m === 'tu'
+      ? 'Auto: the steps follow one another by themselves. Pause at any time.'
+      : 'Step by step: each step plays once and waits. Press next to go on.';
+    nutChay();
+  }
+  document.querySelectorAll('[data-mode]').forEach(function(b){ b.onclick = function(){ datCheDo(b.dataset.mode); }; });
+  bChay.onclick = function(){ S.chay = !S.chay; if (S.chay && S.i === BUOC.length - 1 && S.p >= 1) chon(0); nutChay(); };
+  document.getElementById('bToi').onclick = function(){ chon(S.i + 1); };
+  document.getElementById('bLui').onclick = function(){ chon(S.i - 1); };
+  document.getElementById('bLai').onclick = function(){ chon(S.i); };
+  document.getElementById('bDau').onclick = function(){ chon(0); };
+  document.querySelectorAll('[data-sp]').forEach(function(b){
+    b.onclick = function(){ S.toc = +b.dataset.sp;
+      document.querySelectorAll('[data-sp]').forEach(function(c){ c.classList.toggle('on', c === b); }); };
+  });
+  var lt = null;
+  function khung(ts){
+    if (lt === null) lt = ts;
+    var dt = Math.min(0.1, (ts - lt)/1000); lt = ts;
+    var tu = S.cheDo === 'tu', toc = tu ? S.toc : 1;
+    if (tu && !S.chay){ /* tam dung: dung yen */ }
+    else if (S.p < 1) S.p = Math.min(1, S.p + dt/(DUR*toc));
+    else if (tu){ S.cho += dt; if (S.cho > 1.6*toc && S.i < BUOC.length - 1) chon(S.i + 1); }
+    ve();
+    requestAnimationFrame(khung);
+  }
+  if (!CanvasRenderingContext2D.prototype.roundRect){
+    CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+      this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r);
+      this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); return this; };
+  }
+  window.__IC = {S:S, ve:ve, chon:chon, BUOC:BUOC};
+  chon(0); datCheDo('tay');
+  requestAnimationFrame(khung);
+})();
+</script>
+
+<div data-tacgia="1" style="margin:28px 0 0;padding:16px 26px;border-top:1px solid #E4E8EF;background:#F7F9FC;font-family:Calibri,Segoe UI,system-ui,sans-serif;font-size:13.5px;line-height:1.7;color:#5A6272">
+<b style="color:#1A1F36">Dr Mai Tran</b><br>
+Faculty of Information Technology<br>
+University of Engineering and Technology, Vietnam National University<br>
+<a href="mailto:mai.tran@vnu.edu.vn" style="color:#5A6272">mai.tran@vnu.edu.vn</a>
+</div>
+</main>
+</body>
+</html>

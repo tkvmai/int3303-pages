@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice and data in one WCDMA signal</title>
+<style>
+:root{--ink:#1A1F36;--acc:#FF6B35;--teal:#2A9D8F;--mut:#5A6272;--line:#E4E8EF;--tint:#F2F4F8;--dark:#141B34;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Calibri,Segoe UI,system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--dark);color:#fff;padding:18px 26px}
+header .k{font-size:12px;letter-spacing:2.5px;color:var(--acc);font-weight:700}
+header h1{margin:4px 0 0;font-family:Cambria,Georgia,serif;font-size:27px;font-weight:700}
+header p{margin:5px 0 0;font-size:14px;color:#AEB8CE;max-width:980px;line-height:1.5}
+main{padding:22px 26px 40px;max-width:1240px;margin:0 auto}
+p.sub{color:var(--mut);font-size:15px;margin:0 0 16px;line-height:1.55}
+p.sub b{color:var(--ink)}
+canvas{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+.buoc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
+.nhan{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);font-weight:700;margin:0 6px 0 0}
+.nut{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 15px;
+  font-family:inherit;font-size:13.5px;color:var(--mut);cursor:pointer}
+.nut:hover{border-color:var(--acc);color:var(--ink)}
+.nut.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.ghi{border-left:3px solid var(--acc);padding:4px 0 4px 14px;margin:14px 0;color:var(--mut);
+  font-size:15.5px;line-height:1.6;min-height:78px}
+.ghi b{color:var(--ink)}
+ol.ds{margin:0;padding-left:24px;font-size:14px;color:var(--mut);line-height:1.55;columns:2;column-gap:36px}
+ol.ds li{cursor:pointer;padding:1px 4px;border-radius:5px}
+ol.ds li:hover{background:var(--tint)}
+ol.ds li.on{background:#FFF0E8;color:var(--ink);font-weight:700}
+h3{font-size:14px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);margin:16px 0 6px}
+.nguon{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+input[type=range]{width:140px;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">INT3303 · SESSION 9</div>
+  <h1>Voice and data in one WCDMA signal</h1>
+  <p>A 3G phone is in a call and loading a web page at the same moment. Both streams are spread with
+     their own code, added, scrambled and sent as one QPSK signal. The receiver pulls them apart with
+     the same codes: the voice goes to the phone network, the data to the Internet.</p>
+</header>
+<main>
+
+<p class="sub">The animation follows the <b>I branch</b> chip by chip; the Q branch goes through the
+same steps with the next symbols. The voice uses spreading factor <b>8</b> and the data spreading
+factor <b>4</b>, so in the same 16 chips the data carries twice as many bits. Real WCDMA voice uses a
+much larger spreading factor; 8 keeps the picture readable.</p>
+
+<div class="buoc">
+  <span class="nhan">mode</span>
+  <button class="nut on" data-mode="tay">step by step</button>
+  <button class="nut" data-mode="tu">auto</button>
+  <span style="width:14px"></span>
+  <button class="nut" id="bLui">&larr; back</button>
+  <button class="nut" id="bToi">next &rarr;</button>
+  <button class="nut" id="bLai">replay step</button>
+  <button class="nut" id="bDau">restart</button>
+  <span id="nhomTu" style="display:none;gap:8px;align-items:center">
+    <span style="width:14px"></span>
+    <button class="nut" id="bChay">pause</button>
+    <span class="nhan">speed</span>
+    <button class="nut" data-sp="1.6">slow</button>
+    <button class="nut on" data-sp="1">normal</button>
+    <button class="nut" data-sp="0.6">fast</button>
+  </span>
+</div>
+<div class="buoc">
+  <button class="nut" id="bMoi">new bits</button>
+  <span style="width:14px"></span>
+  <span class="nhan">radio noise</span>
+  <input type="range" id="sNhieu" min="0" max="12" step="1" value="3">
+  <span id="tNhieu" class="nguon" style="margin:0"></span>
+</div>
+<p class="nguon" id="cheDo" style="margin:-4px 0 10px"></p>
+
+<canvas id="c" width="1180" height="700"></canvas>
+<div class="ghi" id="ghi"></div>
+
+<h3>Steps</h3>
+<ol class="ds" id="ds"></ol>
+
+<p class="nguon"><b>What is simplified.</b> The transmitter here uses the structure the standard
+gives for the downlink (TS 25.213, section 5.1): symbols split onto I and Q, both spread by the same
+channelization code, then scrambled and QPSK modulated. It shows code separation most clearly. In the
+real uplink the phone puts data on I and a control channel on Q, the scrambling code is complex, there
+is channel coding before all this, and a single user's voice and data are often carried in one code
+rather than two. None of that changes the idea shown here.</p>
+
+<p class="nguon">Sources: Stallings, <i>Wireless Communications and Networking</i>, 2nd ed., table
+10.8, p. 307: 3.84 Mcps, spreading factors 4 to 256, variable length orthogonal codes for channel
+separation, Gold codes for cell and user separation, multirate by various spreading and multicode.
+<b>Outside the book</b>, 3GPP Release 1999: TS 25.213 v3.9.0, OVSF code tree (4.3.1.1), downlink
+spreading with bit 0 mapped to +1 and 1 to &minus;1, serial to parallel onto I and Q, the same
+channelization code on both, scrambling (5.1), QPSK modulation of the complex chip sequence (4.4.2,
+5.3.2); TS 23.002: Iu-CS to the MSC, Iu-PS to the SGSN, GGSN to external packet networks.</p>
+
+<script>
+(function(){
+  var cv = document.getElementById('c'), r0 = window.devicePixelRatio || 1;
+  var W = 1180, H = 700;
+  cv.width = W*r0; cv.height = H*r0;
+  var g = cv.getContext('2d'); g.setTransform(r0,0,0,r0,0,0);
+  var MUC = '#1A1F36', MO = '#5A6272', CAM = '#FF6B35', LAM = '#2C6CA8', XAM = '#9AA3B2',
+      XANH = '#2A9D8F', NHAT = '#F2F4F8', DUONG = '#E4E8EF';
+  function chu(s, x, y, co, mau, canh, dam){
+    g.font = (dam?'700 ':'')+co+'px Calibri, Segoe UI, sans-serif';
+    g.fillStyle = mau || MUC; g.textAlign = canh || 'left'; g.textBaseline = 'middle';
+    g.fillText(s, x, y);
+  }
+  function em(p){ return p < 0 ? 0 : p > 1 ? 1 : p*p*(3 - 2*p); }
+
+  // ---------------- so lieu ----------------
+  // Cay OVSF (TS 25.213 4.3.1.1): C(8,2) = (C(4,1), C(4,1)); C(4,2) = (1,-1,1,-1).
+  // C(4,2) khong phai to tien cua C(8,2) nen hai ma truc giao tren moi 4 chip.
+  var MA_T = [1,1,-1,-1,1,1,-1,-1], SF_T = 8;
+  var MA_D = [1,-1,1,-1], SF_D = 4;
+  var N = 16;                                    // so chip tren man hinh
+  var XAO = [1,-1,-1,1,1,1,-1,1,-1,1,1,-1,-1,-1,1,-1];   // ma scramble, don gian hoa thanh so thuc
+  (function kiem(){
+    for (var k = 0; k < 2; k++){ var s = 0;
+      for (var i = 0; i < 4; i++) s += MA_T[4*k + i]*MA_D[i];
+      if (s !== 0) throw new Error('ma khong truc giao'); }
+  })();
+  var D = {};
+  var hat = 7;
+  function ngauNhien(){ hat = (hat*16807) % 2147483647; return (hat - 1)/2147483646; }
+  function gauss(){ var u = 0, v = 0; while (u === 0) u = ngauNhien(); v = ngauNhien();
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+  var BT0 = [1,0,0,1], BD0 = [0,1,1,0,1,0,0,1];
+  function tinh(bt, bd, sigma){
+    // bit 0 -> +1, bit 1 -> -1; ky hieu chan len I, le len Q
+    function kh(b){ return b ? -1 : 1; }
+    var tI = [], tQ = [], dI = [], dQ = [];
+    for (var i = 0; i < bt.length; i += 2){ tI.push(kh(bt[i])); tQ.push(kh(bt[i+1])); }
+    for (i = 0; i < bd.length; i += 2){ dI.push(kh(bd[i])); dQ.push(kh(bd[i+1])); }
+    function trai(sy, ma, sf){ var c = []; for (var j = 0; j < N; j++) c.push(sy[Math.floor(j/sf)]*ma[j % sf]); return c; }
+    var cTI = trai(tI, MA_T, SF_T), cTQ = trai(tQ, MA_T, SF_T);
+    var cDI = trai(dI, MA_D, SF_D), cDQ = trai(dQ, MA_D, SF_D);
+    var sI = [], sQ = [], xI = [], xQ = [], rI = [], rQ = [], gI = [], gQ = [];
+    for (var j = 0; j < N; j++){
+      sI.push(cTI[j] + cDI[j]); sQ.push(cTQ[j] + cDQ[j]);
+      xI.push(sI[j]*XAO[j]); xQ.push(sQ[j]*XAO[j]);
+      rI.push(xI[j] + sigma*gauss()); rQ.push(xQ[j] + sigma*gauss());
+      gI.push(rI[j]*XAO[j]); gQ.push(rQ[j]*XAO[j]);
+    }
+    function giai(r, ma, sf){ var t = [], s = [];
+      for (var k = 0; k < N/sf; k++){ var a = 0;
+        for (var i = 0; i < sf; i++) a += r[k*sf + i]*ma[i];
+        s.push(a); t.push(a >= 0 ? 0 : 1); }
+      return {tong: s, bit: t}; }
+    var vTI = giai(gI, MA_T, SF_T), vTQ = giai(gQ, MA_T, SF_T);
+    var vDI = giai(gI, MA_D, SF_D), vDQ = giai(gQ, MA_D, SF_D);
+    var cheo = giai(gI, MA_D, SF_D);   // de so sanh: ma sai thi sao
+    var raT = [], raD = [];
+    for (i = 0; i < vTI.bit.length; i++){ raT.push(vTI.bit[i], vTQ.bit[i]); }
+    for (i = 0; i < vDI.bit.length; i++){ raD.push(vDI.bit[i], vDQ.bit[i]); }
+    // ma thoai tren luong da cong: phan du lieu bi triet tieu
+    var thuTD = [], s1 = 0; for (i = 0; i < SF_T; i++) s1 += cDI[i]*MA_T[i]; thuTD.push(s1);
+    D = {bt:bt, bd:bd, tI:tI, tQ:tQ, dI:dI, dQ:dQ, cTI:cTI, cDI:cDI, cTQ:cTQ, cDQ:cDQ,
+         sI:sI, sQ:sQ, xI:xI, xQ:xQ, rI:rI, rQ:rQ, gI:gI, gQ:gQ, vTI:vTI, vDI:vDI,
+         raT:raT, raD:raD, sigma:sigma, duTrongThoai:s1};
+  }
+
+  // ---------------- buoc ----------------
+  var BUOC = [
+    {ten:'Two services at once', o:['vb','db'],
+     ghi:'The phone has two streams at the same moment: <b>voice</b> from the call and <b>data</b> from a web page. In these 16 chips the voice brings 4 bits and the data 8 bits.'},
+    {ten:'Bits to symbols, split onto I and Q', o:['sp'],
+     ghi:'Each bit becomes a symbol: <b>0 &rarr; +1, 1 &rarr; &minus;1</b>. Symbols take turns: even ones go to the <b>I branch</b>, odd ones to the <b>Q branch</b>. From here on we follow I.'},
+    {ten:'Spread the voice with its code (SF 8)', o:['spT'],
+     ghi:'Each voice symbol is multiplied by the voice code, <b>8 chips</b> long. One symbol becomes 8 chips at 3.84 Mcps.'},
+    {ten:'Spread the data with its code (SF 4)', o:['spD'],
+     ghi:'Each data symbol is multiplied by the data code, <b>4 chips</b> long. The data symbols are twice as fast, so the code is half as long: both fill the same 16 chips.'},
+    {ten:'Add the two chip streams', o:['cong'],
+     ghi:'Chip by chip, voice + data. The sum takes the values <b>&minus;2, 0, +2</b>. From now on there is <b>one</b> chip stream that carries both services.'},
+    {ten:'Scramble with the phone\'s code', o:['xao'],
+     ghi:'The sum is multiplied by the <b>scrambling code</b>, chip by chip. It marks this transmitter, so the base station can tell this phone from the others.'},
+    {ten:'QPSK modulator: one radio signal', o:['qpsk'],
+     ghi:'I chips go on the cosine, Q chips on the sine of the 5 MHz carrier. Each chip is one point of the I/Q plane. With two services the points are no longer the 4 QPSK corners: the amplitude changes from chip to chip.'},
+    {ten:'Over the air, with noise', o:['song'],
+     ghi:'One signal leaves the antenna. On the way it picks up <b>noise</b>. Move the noise slider to see how much the receiver can take.'},
+    {ten:'Receive, demodulate, descramble', o:['thu'],
+     ghi:'The Node B recovers noisy I and Q chips from the carrier, then multiplies by the <b>same scrambling code</b>. Since (&plusmn;1) &times; (&plusmn;1) = +1, the scrambling falls away.'},
+    {ten:'Despread with the voice code', o:['giaiT'],
+     ghi:'Multiply by the <b>voice code</b> and add 8 chips. The voice gives about <b>&plusmn;8</b>; the data part adds up to <b>0</b> because the two codes are orthogonal. The sign gives the bit.'},
+    {ten:'Despread with the data code', o:['giaiD'],
+     ghi:'Same chips, now multiplied by the <b>data code</b> and added over 4 chips: about <b>&plusmn;4</b> per data symbol, and the voice part cancels. One signal, two codes, two services back.'},
+    {ten:'Voice to the phone network, data to the Internet', o:['dinhTuyen'],
+     ghi:'The RNC sends the voice over <b>Iu-CS</b> to the MSC and on to the phone network, and the data over <b>Iu-PS</b> to the SGSN, the GGSN and the Internet.'}
+  ];
+  var DUR = 2.6;
+
+  // ---------------- ve ----------------
+  var X0 = 250, CW = 48;                 // cot chip dau tien va be rong mot chip
+  function xChip(j){ return X0 + j*CW; }
+  function o(x, y, w, h, mau, nen, lw){
+    g.beginPath(); g.roundRect(x, y, w, h, 5);
+    if (nen){ g.fillStyle = nen; g.fill(); }
+    g.strokeStyle = mau; g.lineWidth = lw || 1.2; g.stroke();
+  }
+  function soChip(v){ if (Math.abs(v - Math.round(v)) < 1e-9) return (v > 0 ? '+' : '') + Math.round(v);
+    return (v >= 0 ? '+' : '') + v.toFixed(1); }
+  function mauSo(v){ return v > 0.05 ? LAM : v < -0.05 ? CAM : XAM; }
+  // mot hang chip; hien dan theo p
+  function hang(y, nhan, vals, p, mau, giai){
+    chu(nhan, 20, y + 15, 15, mau || MUC, 'left', true);
+    if (giai) chu(giai, 20, y + 33, 12.5, MO);
+    var n = Math.ceil(em(p)*vals.length - 1e-9);
+    for (var j = 0; j < vals.length; j++){
+      var x = xChip(j);
+      o(x + 2, y, CW - 4, 30, DUONG, j < n ? '#FFFFFF' : NHAT);
+      if (j < n) chu(soChip(vals[j]), x + CW/2, y + 15, 14.5, mauSo(vals[j]), 'center', true);
+    }
+  }
+  // ky hieu trai qua nhieu chip
+  function hangKyHieu(y, nhan, sy, sf, p, mau, giai){
+    chu(nhan, 20, y + 15, 15, mau, 'left', true);
+    if (giai) chu(giai, 20, y + 33, 12.5, MO);
+    var n = Math.ceil(em(p)*sy.length - 1e-9);
+    for (var k = 0; k < sy.length; k++){
+      var x = xChip(k*sf);
+      o(x + 2, y, sf*CW - 4, 30, mau, k < n ? (sy[k] > 0 ? '#EAF2FA' : '#FFF0E8') : NHAT);
+      if (k < n) chu((sy[k] > 0 ? '+1' : '−1'), x + sf*CW/2, y + 15, 15, mauSo(sy[k]), 'center', true);
+    }
+  }
+  function khungBit(x, y, ten, bits, mau, sangDen){
+    chu(ten, x, y, 15, mau, 'left', true);
+    for (var i = 0; i < bits.length; i++){
+      var on = i < sangDen;
+      o(x + 120 + i*30, y - 13, 26, 26, mau, on ? (mau === LAM ? '#EAF2FA' : '#FFF0E8') : NHAT);
+      if (on) chu(String(bits[i]), x + 133 + i*30, y, 15, mau, 'center', true);
+    }
+  }
+
+  // so do khoi tren cung
+  var KHOI = [
+    {k:'vb', t:'voice bits', x:14, y:16, w:92}, {k:'db', t:'data bits', x:14, y:58, w:92},
+    {k:'sp', t:'S/P to I, Q', x:126, y:37, w:96},
+    {k:'spT', t:'× voice code', x:242, y:16, w:108}, {k:'spD', t:'× data code', x:242, y:58, w:108},
+    {k:'cong', t:'+', x:370, y:37, w:40},
+    {k:'xao', t:'scramble', x:430, y:37, w:84},
+    {k:'qpsk', t:'QPSK', x:534, y:37, w:64},
+    {k:'song', t:'radio', x:618, y:37, w:64},
+    {k:'thu', t:'demod, descramble', x:702, y:37, w:150},
+    {k:'giaiT', t:'× voice code', x:872, y:16, w:108}, {k:'giaiD', t:'× data code', x:872, y:58, w:108},
+    {k:'dinhTuyen', t:'MSC / SGSN', x:1000, y:37, w:164}
+  ];
+  function soDo(){
+    var dangO = BUOC[S.i].o;
+    var daQua = {};
+    for (var b = 0; b <= S.i; b++) BUOC[b].o.forEach(function(k){ daQua[k] = 1; });
+    g.strokeStyle = DUONG; g.lineWidth = 1.4;
+    function noi(a, c){ g.beginPath(); g.moveTo(a.x + a.w, a.y + 14); g.lineTo(c.x, c.y + 14); g.stroke(); }
+    var K = {}; KHOI.forEach(function(k){ K[k.k] = k; });
+    [['vb','sp'],['db','sp'],['sp','spT'],['sp','spD'],['spT','cong'],['spD','cong'],['cong','xao'],
+     ['xao','qpsk'],['qpsk','song'],['song','thu'],['thu','giaiT'],['thu','giaiD'],['giaiT','dinhTuyen'],
+     ['giaiD','dinhTuyen']].forEach(function(p){ noi(K[p[0]], K[p[1]]); });
+    KHOI.forEach(function(k){
+      var dang = dangO.indexOf(k.k) >= 0, da = daQua[k.k];
+      o(k.x, k.y, k.w, 28, dang ? CAM : (da ? MUC : XAM), dang ? '#FFF0E8' : '#FFFFFF', dang ? 2.2 : 1.2);
+      chu(k.t, k.x + k.w/2, k.y + 14, 13.5, dang ? CAM : (da ? MUC : XAM), 'center', dang);
+    });
+    chu('phone (transmitter)', 14, 103, 12.5, MO); chu('Node B and RNC (receiver)', 702, 103, 12.5, MO);
+    g.strokeStyle = DUONG; g.lineWidth = 1; g.beginPath(); g.moveTo(10, 116); g.lineTo(W - 10, 116); g.stroke();
+  }
+
+  function ve(){
+    g.clearRect(0, 0, W, H);
+    soDo();
+    var k = S.i, p = S.p, Y = 132;
+    // danh so chip
+    if (k >= 2 && k <= 10){
+      for (var j = 0; j < N; j++) chu(String(j + 1), xChip(j) + CW/2, Y + 6, 11.5, XAM, 'center');
+    }
+    if (k <= 1){
+      khungBit(40, Y + 40, 'voice bits', D.bt, LAM, k === 0 ? Math.ceil(em(p)*4) : 4);
+      khungBit(40, Y + 84, 'data bits', D.bd, CAM, k === 0 ? Math.ceil(em(p)*8) : 8);
+      chu('same 16 chips of time: the data is twice as fast', 470, Y + 62, 15, MO);
+      if (k === 1){
+        var q = em(p);
+        hangKyHieu(Y + 140, 'voice on I', D.tI, SF_T, q, LAM, 'bits 1 and 3');
+        hangKyHieu(Y + 186, 'voice on Q', D.tQ, SF_T, q, LAM, 'bits 2 and 4');
+        hangKyHieu(Y + 240, 'data on I', D.dI, SF_D, q, CAM, 'bits 1, 3, 5, 7');
+        hangKyHieu(Y + 286, 'data on Q', D.dQ, SF_D, q, CAM, 'bits 2, 4, 6, 8');
+        chu('0 → +1,  1 → −1;  even symbols to I, odd symbols to Q', 250, Y + 350, 15.5, MUC, 'left', true);
+      }
+      return;
+    }
+    if (k >= 2 && k <= 6){
+      hangKyHieu(Y + 18, 'voice on I', D.tI, SF_T, 1, LAM);
+      var mT = []; for (j = 0; j < N; j++) mT.push(MA_T[j % SF_T]);
+      hang(Y + 56, 'voice code', mT, 1, LAM, 'SF 8, repeats');
+      hang(Y + 94, 'voice chips', D.cTI, k === 2 ? p : 1, LAM, 'symbol × code');
+      if (k >= 3){
+        hangKyHieu(Y + 144, 'data on I', D.dI, SF_D, 1, CAM);
+        var mD = []; for (j = 0; j < N; j++) mD.push(MA_D[j % SF_D]);
+        hang(Y + 182, 'data code', mD, 1, CAM, 'SF 4, repeats');
+        hang(Y + 220, 'data chips', D.cDI, k === 3 ? p : 1, CAM, 'symbol × code');
+      }
+      if (k >= 4) hang(Y + 270, 'sum, I', D.sI, k === 4 ? p : 1, MUC, 'voice + data');
+      if (k >= 5){
+        hang(Y + 308, 'scramble code', XAO, 1, XANH, 'this phone');
+        hang(Y + 346, 'sent, I', D.xI, k === 5 ? p : 1, MUC, 'sum × scramble');
+      }
+      if (k >= 6) veSong(Y + 396, p, false);
+      return;
+    }
+    if (k === 7){
+      hang(Y + 18, 'sent, I', D.xI, 1, MUC);
+      hang(Y + 56, 'sent, Q', D.xQ, 1, MUC);
+      veSong(Y + 108, 1, false);
+      veSong(Y + 300, p, true);
+      return;
+    }
+    if (k === 11){ dinhTuyen(Y, p); return; }
+    // may thu
+    hang(Y + 18, 'received, I', D.rI, k === 8 ? p : 1, MUC, 'with noise');
+    hang(Y + 56, 'scramble code', XAO, 1, XANH, 'same code');
+    hang(Y + 94, 'descrambled', D.gI, k === 8 ? p : 1, MUC, 'back to the sum');
+    if (k >= 9){
+      var tT = []; for (j = 0; j < N; j++) tT.push(D.gI[j]*MA_T[j % SF_T]);
+      hang(Y + 144, '× voice code', tT, k === 9 ? p : 1, LAM);
+      tong(Y + 182, D.vTI.tong, SF_T, k === 9 ? p : 1, LAM, 'add 8 chips');
+    }
+    if (k >= 10){
+      var tD = []; for (j = 0; j < N; j++) tD.push(D.gI[j]*MA_D[j % SF_D]);
+      hang(Y + 232, '× data code', tD, k === 10 ? p : 1, CAM);
+      tong(Y + 270, D.vDI.tong, SF_D, k === 10 ? p : 1, CAM, 'add 4 chips');
+    }
+    if (k >= 9 && k <= 10){
+      var y2 = Y + 330, xong9 = k > 9 || p >= 1, xong10 = k === 10 && p >= 1;
+      khungBit(40, y2 + 10, 'voice out', D.raT, LAM, xong9 ? 4 : 0);
+      chu(soSanh(D.raT, D.bt), 330, y2 + 10, 15, LAM, 'left', true);
+      khungBit(40, y2 + 52, 'data out', D.raD, CAM, xong10 ? 8 : 0);
+      if (xong10) chu(soSanh(D.raD, D.bd), 450, y2 + 52, 15, CAM, 'left', true);
+      chu('Q branch: the same steps give voice bits 2, 4 and data bits 2, 4, 6, 8', 640, y2 + 10, 14, MO);
+      chu('voice code on the data chips: ' + soChip(D.duTrongThoai) + '  (orthogonal codes cancel)', 640, y2 + 52, 14, MO);
+    }
+  }
+  function soSanh(a, b){ for (var i = 0; i < b.length; i++) if (a[i] !== b[i]) return 'error in bit ' + (i + 1);
+    return 'all bits correct'; }
+  function tong(y, ts, sf, p, mau, giai){
+    chu('sum', 20, y + 15, 15, mau, 'left', true); chu(giai, 20, y + 33, 12.5, MO);
+    var n = Math.ceil(em(p)*ts.length - 1e-9);
+    for (var k = 0; k < ts.length; k++){
+      var x = xChip(k*sf);
+      o(x + 2, y, sf*CW - 4, 30, mau, k < n ? '#FFFFFF' : NHAT, 1.8);
+      if (k < n){
+        var b = ts[k] >= 0 ? 0 : 1;
+        chu(soChip(ts[k]) + '  →  bit ' + b, x + sf*CW/2, y + 15, 15, mau, 'center', true);
+      }
+    }
+  }
+  // dang song QPSK: I cos - Q sin, 2 chu ky moi chip
+  function veSong(y, p, nhieu){
+    var h = 150, xa = X0, xb = X0 + N*CW;
+    chu(nhieu ? 'at the receiver' : 'QPSK signal', 20, y + h/2 - 10, 15, MUC, 'left', true);
+    chu(nhieu ? 'signal + noise' : 'I on cos, Q on sin', 20, y + h/2 + 10, 12.5, MO);
+    g.strokeStyle = DUONG; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(xa, y + h/2); g.lineTo(xb, y + h/2); g.stroke();
+    for (var j = 0; j <= N; j++){ g.beginPath(); g.moveTo(xChip(j), y + 6); g.lineTo(xChip(j), y + h - 6); g.stroke(); }
+    var hien = xa + (xb - xa)*em(p), A = h/2/3.2;
+    var hat2 = 99;
+    function nr(){ hat2 = (hat2*48271) % 2147483647; return hat2/2147483647 - 0.5; }
+    g.beginPath(); g.strokeStyle = nhieu ? '#7A8496' : MUC; g.lineWidth = 1.6;
+    for (var x = xa; x <= hien; x += 0.7){
+      var t = (x - xa)/CW, c = Math.min(N - 1, Math.floor(t));
+      var I = D.xI[c], Q = D.xQ[c];
+      var v = I*Math.cos(2*Math.PI*2*t) - Q*Math.sin(2*Math.PI*2*t);
+      if (nhieu) v += D.sigma*2.4*nr();
+      var yy = y + h/2 - A*v;
+      if (x === xa) g.moveTo(x, yy); else g.lineTo(x, yy);
+    }
+    g.stroke();
+    // mat phang I/Q nho
+    if (!nhieu){
+      var cx = xb + 82, cy = y + h/2, s = 20;
+      g.strokeStyle = DUONG; g.beginPath(); g.moveTo(cx - 52, cy); g.lineTo(cx + 52, cy);
+      g.moveTo(cx, cy - 52); g.lineTo(cx, cy + 52); g.stroke();
+      chu('I', cx + 56, cy, 12, MO); chu('Q', cx, cy - 60, 12, MO, 'center');
+      var n = Math.ceil(em(p)*N);
+      for (var j2 = 0; j2 < n; j2++){
+        g.beginPath(); g.arc(cx + s*D.xI[j2], cy - s*D.xQ[j2], 5, 0, 2*Math.PI);
+        g.fillStyle = j2 === n - 1 ? CAM : 'rgba(26,31,54,0.35)'; g.fill();
+      }
+      chu('one dot per chip', cx, cy + 74, 12.5, MO, 'center');
+    }
+  }
+  // dinh tuyen o phia mang
+  function dinhTuyen(Y, p){
+    var q = em(p);
+    var nut = {nb:{x:100,y:Y+250,t:'Node B'}, rnc:{x:310,y:Y+250,t:'RNC'},
+      msc:{x:570,y:Y+120,t:'MSC'}, pstn:{x:880,y:Y+120,t:'phone network'},
+      sgsn:{x:570,y:Y+390,t:'SGSN'}, ggsn:{x:820,y:Y+390,t:'GGSN'}, net:{x:1060,y:Y+390,t:'Internet'}};
+    function hopN(n, mau){ var w = Math.max(110, n.t.length*10 + 30);
+      o(n.x - w/2, n.y - 22, w, 44, mau, '#FFFFFF', 1.8); chu(n.t, n.x, n.y, 16, mau, 'center', true); }
+    function duong(a, b, mau, nhan, t){
+      g.strokeStyle = mau; g.lineWidth = 2.4; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      if (nhan) chu(nhan, (a.x + b.x)/2, (a.y + b.y)/2 - 14, 14, mau, 'center', true);
+      if (t > 0 && t < 1){ g.beginPath(); g.arc(a.x + (b.x - a.x)*t, a.y + (b.y - a.y)*t, 7, 0, 2*Math.PI);
+        g.fillStyle = mau; g.fill(); }
+    }
+    function doan(t, a, b){ return (t - a)/(b - a); }
+    duong(nut.nb, nut.rnc, MUC, 'Iub', doan(q, 0, 0.25));
+    duong(nut.rnc, nut.msc, LAM, 'Iu-CS', doan(q, 0.25, 0.55));
+    duong(nut.msc, nut.pstn, LAM, '', doan(q, 0.55, 0.85));
+    duong(nut.rnc, nut.sgsn, CAM, 'Iu-PS', doan(q, 0.25, 0.5));
+    duong(nut.sgsn, nut.ggsn, CAM, '', doan(q, 0.5, 0.75));
+    duong(nut.ggsn, nut.net, CAM, '', doan(q, 0.75, 1));
+    hopN(nut.nb, MUC); hopN(nut.rnc, MUC); hopN(nut.msc, LAM); hopN(nut.pstn, LAM);
+    hopN(nut.sgsn, CAM); hopN(nut.ggsn, CAM); hopN(nut.net, CAM);
+    khungBit(500, Y + 185, 'voice bits', D.raT, LAM, q > 0.55 ? 4 : 0);
+    khungBit(500, Y + 325, 'data bits', D.raD, CAM, q > 0.5 ? 8 : 0);
+    chu('circuit-switched: the call', 725, Y + 60, 15, LAM, 'center', true);
+    chu('packet-switched: the web page', 820, Y + 460, 15, CAM, 'center', true);
+    chu('one radio signal in', 100, Y + 300, 14, MO, 'center');
+    chu('two services out', 310, Y + 300, 14, MO, 'center');
+  }
+
+  // ---------------- dieu khien ----------------
+  var S = {i:0, p:0, cheDo:'tay', chay:true, toc:1, cho:0};
+  var ds = document.getElementById('ds');
+  BUOC.forEach(function(b, k){
+    var li = document.createElement('li'); li.textContent = b.ten; li.dataset.k = k;
+    li.onclick = function(){ chon(k); }; ds.appendChild(li);
+  });
+  function chon(k){
+    S.i = Math.max(0, Math.min(BUOC.length - 1, k)); S.p = 0; S.cho = 0;
+    document.getElementById('ghi').innerHTML = '<b>' + (S.i + 1) + '. ' + BUOC[S.i].ten + '.</b> ' + BUOC[S.i].ghi;
+    document.querySelectorAll('ol.ds li').forEach(function(li){ li.classList.toggle('on', +li.dataset.k === S.i); });
+  }
+  // Mai chot 2026-12-13: hai che do tach rieng. "step by step": moi buoc chay
+  // mot lan roi dung, chi sang buoc sau khi bam next. "auto": tu sang buoc,
+  // co ba toc do va nut tam dung.
+  var bChay = document.getElementById('bChay');
+  function nutChay(){ bChay.textContent = S.chay ? 'pause' : 'play'; bChay.classList.toggle('on', !S.chay); }
+  function datCheDo(m){
+    S.cheDo = m; S.chay = true; S.cho = 0;
+    document.querySelectorAll('[data-mode]').forEach(function(b){ b.classList.toggle('on', b.dataset.mode === m); });
+    document.getElementById('nhomTu').style.display = m === 'tu' ? 'inline-flex' : 'none';
+    document.getElementById('cheDo').textContent = m === 'tu'
+      ? 'Auto: the steps follow one another by themselves. Pause at any time.'
+      : 'Step by step: each step plays once and waits. Press next to go on.';
+    nutChay();
+  }
+  document.querySelectorAll('[data-mode]').forEach(function(b){ b.onclick = function(){ datCheDo(b.dataset.mode); }; });
+  bChay.onclick = function(){ S.chay = !S.chay; if (S.chay && S.i === BUOC.length - 1 && S.p >= 1) chon(0); nutChay(); };
+  document.getElementById('bToi').onclick = function(){ chon(S.i + 1); };
+  document.getElementById('bLui').onclick = function(){ chon(S.i - 1); };
+  document.getElementById('bLai').onclick = function(){ chon(S.i); };
+  document.getElementById('bDau').onclick = function(){ chon(0); };
+  document.querySelectorAll('[data-sp]').forEach(function(b){
+    b.onclick = function(){ S.toc = +b.dataset.sp;
+      document.querySelectorAll('[data-sp]').forEach(function(c){ c.classList.toggle('on', c === b); }); };
+  });
+  var sN = document.getElementById('sNhieu'), tN = document.getElementById('tNhieu');
+  var bitT = BT0.slice(), bitD = BD0.slice();
+  function capNhat(){ var sg = +sN.value/10; hat = 7; tinh(bitT, bitD, sg);
+    tN.textContent = 'noise level ' + sg.toFixed(1) + ' (a chip is about 1)'; }
+  sN.oninput = capNhat;
+  document.getElementById('bMoi').onclick = function(){
+    bitT = []; bitD = [];
+    for (var i = 0; i < 4; i++) bitT.push(Math.random() < 0.5 ? 0 : 1);
+    for (i = 0; i < 8; i++) bitD.push(Math.random() < 0.5 ? 0 : 1);
+    capNhat(); chon(0);
+  };
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowRight') chon(S.i + 1);
+    if (e.key === 'ArrowLeft') chon(S.i - 1);
+  });
+  var lt = null;
+  function khung(ts){
+    if (lt === null) lt = ts;
+    var dt = Math.min(0.1, (ts - lt)/1000); lt = ts;
+    var tu = S.cheDo === 'tu', toc = tu ? S.toc : 1;
+    if (tu && !S.chay){ /* tam dung */ }
+    else if (S.p < 1) S.p = Math.min(1, S.p + dt/(DUR*toc));
+    else if (tu){ S.cho += dt; if (S.cho > 2.2*toc && S.i < BUOC.length - 1) chon(S.i + 1); }
+    ve();
+    requestAnimationFrame(khung);
+  }
+  if (!CanvasRenderingContext2D.prototype.roundRect){
+    CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+      this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r);
+      this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); return this; };
+  }
+  window.__WV = {S:S, ve:ve, chon:chon, BUOC:BUOC, D:function(){ return D; }, tinh:tinh};
+  capNhat(); chon(0); datCheDo('tay');
+  requestAnimationFrame(khung);
+})();
+</script>
+
+<div data-tacgia="1" style="margin:28px 0 0;padding:16px 26px;border-top:1px solid #E4E8EF;background:#F7F9FC;font-family:Calibri,Segoe UI,system-ui,sans-serif;font-size:13.5px;line-height:1.7;color:#5A6272">
+<b style="color:#1A1F36">Dr Mai Tran</b><br>
+Faculty of Information Technology<br>
+University of Engineering and Technology, Vietnam National University<br>
+<a href="mailto:mai.tran@vnu.edu.vn" style="color:#5A6272">mai.tran@vnu.edu.vn</a>
+</div>
+</main>
+</body>
+</html>

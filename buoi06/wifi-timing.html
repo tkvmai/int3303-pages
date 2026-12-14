@@ -57,6 +57,7 @@ from.</p>
   <button class="nut" id="k2">a third station wants the channel</button>
   <button class="nut" id="k3">RTS and CTS</button>
   <button class="nut" id="k4">no ACK: backoff and retry</button>
+  <button class="nut" id="k5">equal gaps: the ACK waits a DIFS</button>
 </div>
 <div class="buoc">
   <span class="nhan">PHY</span>
@@ -118,7 +119,7 @@ changes every number in the table.</p>
   var C = document.getElementById('c'), g = C.getContext('2d');
   var W = C.width, H = C.height;
   var INK='#1A1F36', MUT='#5A6272', ACC='#FF6B35', TEAL='#2A9D8F',
-      MAG='#D81E5B', PUR='#6C5CE7', LINE='#E4E8EF';
+      MAG='#D81E5B', PUR='#6C5CE7', LINE='#E4E8EF', DO='#C0392B';
 
   // ---- tham so tung lop vat ly -------------------------------------
   // SIFS va slot dinh nghia rieng cho tung PHY; DIFS LUON suy ra bang
@@ -285,6 +286,78 @@ changes every number in the table.</p>
       return {lan:lan, o:o, buoc:bu, het:a1};
     }
 
+    // k5: phan chung. Cho ACK phai doi DIFS thay vi SIFS.
+    // Tram thu ba o day la tram KHONG giai ma duoc tieu de PHY (fading sau),
+    // nen no khong co NAV. No chi co physical carrier sense: ban trong luc
+    // co DATA, roi roi ngay khi DATA het. Do la ca chuyen: khi hai ben cung
+    // doi mot DIFS, ACK khong con duoc bao ve boi hang so thoi gian nua.
+    if (S.canh === 'k5'){
+      lan = ['Sender','Receiver','Other station'];
+      var f1 = P.DIFS, fd1 = f1 + P.tData;
+      var rd1 = fd1 + P.DIFS;                       // receiver doi DIFS
+      var fa1 = rd1 + P.tAck;                       // ACK, bi dam
+      var oo1 = fd1 + P.DIFS;                       // other station doi DIFS
+      var ob1 = oo1 + 0*P.slot;                     // boc duoc 0 slot
+      var og1 = ob1 + P.tData;                      // khung cua no, dam vao ACK
+      var tCho5 = P.DIFS + P.slot + P.tAck;         // het gio cho ACK, ban phan chung
+      var to1 = fd1 + tCho5;
+      var e0 = Math.max(to1, og1), e1 = e0 + P.DIFS;
+      var b1 = e1 + S.lui*P.slot;
+      var z1 = b1 + P.tData;
+      var y0 = z1 + P.SIFS, y1 = y0 + P.tAck;
+
+      G('Sender','khe','DIFS', 0, f1);
+      G('Sender','goi','Data', f1, fd1, P.tienTo);
+      G('Sender','cho','ACK timeout', fd1, to1);
+      G('Sender','khe','DIFS', e0, e1);
+      G('Sender','lui','Backoff ' + S.lui, e1, b1);
+      G('Sender','goi','Data (retry)', b1, z1, P.tienTo);
+      G('Receiver','khe','DIFS instead of SIFS', fd1, rd1);
+      G('Receiver','dam','Ack (destroyed)', rd1, fa1, P.tienTo);
+      G('Receiver','khe','SIFS', z1, y0);
+      G('Receiver','goi','Ack', y0, y1, P.tienTo);
+      G('Other station','khe','DIFS', fd1, oo1);
+      G('Other station','dam','Data (destroyed)', ob1, og1, P.tienTo);
+
+      N(0, '<b>Counterfactual.</b> Everything is the real protocol except '
+         + 'one constant: the receiver must wait a <b>DIFS</b> before its '
+         + 'ACK, not a SIFS. Watch what that one change costs.');
+      N(f1, '<b>The data frame goes out,</b> exactly as in the basic '
+         + 'exchange.');
+      N(fd1, '<b>The data ends, and now two stations start the same '
+         + 'timer.</b> The receiver waits ' + P.DIFS + ' µs before its '
+         + 'ACK. The other station, which never decoded the PHY header '
+         + 'because it is in a deep fade, has no NAV entry: its physical '
+         + 'carrier sense simply reports the channel idle, so it starts '
+         + 'its own DIFS at the same instant.');
+      N(rd1, '<b>Both DIFS expire together, and that is the collision.</b> '
+         + 'The other station drew <b>0</b> slots of backoff, so it '
+         + 'transmits the instant its DIFS ends, which is the instant the '
+         + 'ACK starts. With CWmin = ' + P.CWmin + ' a zero comes up once '
+         + 'in ' + (P.CWmin + 1) + ' draws. Both frames are destroyed. '
+         + 'Note that the data frame itself arrived perfectly: nothing was '
+         + 'wrong with the transmission this ACK was meant to confirm.');
+      N(to1, '<b>The sender times out.</b> It cannot tell the two cases '
+         + 'apart: was the data lost, or only the acknowledgement? The '
+         + 'protocol gives it one bit of evidence and that bit is now '
+         + 'ambiguous. It doubles its contention window and prepares to '
+         + 'retransmit a frame that was already received.');
+      N(e0, '<b>It must also wait for the other station to finish.</b> '
+         + 'That frame was destroyed on arrival too, so '
+         + fm(P.tData) + ' µs of airtime is spent carrying nothing.');
+      N(b1, '<b>The retransmission.</b> The receiver will now get a '
+         + 'duplicate and must discard it by sequence number.');
+      N(y1, '<b>Total cost of moving one constant:</b> ' + fm(y1)
+         + ' µs for a frame that the real protocol delivers in '
+         + fm(ak1) + ' µs. Two frames destroyed, one duplicate, and the '
+         + 'sender can no longer read a missing ACK as evidence of '
+         + 'anything. Switch back to <i>basic exchange</i>: there the ACK '
+         + 'starts ' + fm(P.DIFS - P.SIFS) + ' µs before any contender is '
+         + 'even allowed to begin, so no draw of the backoff, not even a '
+         + 'zero, can reach it.');
+      return {lan:lan, o:o, buoc:bu, het:y1};
+    }
+
     // k4: khong co ACK
     lan = ['Sender','Receiver'];
     var q0 = P.DIFS, q1 = q0 + P.tData;
@@ -338,11 +411,13 @@ changes every number in the table.</p>
   function xcua(t){ return ML + (t/KB.het)*(W - ML - MR); }
 
   function nenKhoi(k){
-    return k === 'goi' ? '#DCE6F7' : k === 'lui' ? '#FBD9E3'
+    return k === 'dam' ? '#FBE3E3'
+         : k === 'goi' ? '#DCE6F7' : k === 'lui' ? '#FBD9E3'
          : k === 'cho' ? '#F3F4F7' : '#EAF6F4';
   }
   function vienKhoi(k){
-    return k === 'goi' ? '#4A6FA5' : k === 'lui' ? MAG
+    return k === 'dam' ? DO
+         : k === 'goi' ? '#4A6FA5' : k === 'lui' ? MAG
          : k === 'cho' ? MUT : TEAL;
   }
 
@@ -440,6 +515,7 @@ changes every number in the table.</p>
         g.fillStyle = '#9FB6D8';
         g.fillRect(x0, yb, xp - x0, hb);
       }
+      if (d.k === 'dam') gachCheo(x0, yb, xh - x0, hb, DO);
       g.strokeStyle = vienKhoi(d.k); g.lineWidth = 1.6;
       g.strokeRect(x0, yb, xh - x0, hb);
       g.fillStyle = vienKhoi(d.k); g.font = 'bold 13.5px Calibri';
@@ -535,9 +611,10 @@ changes every number in the table.</p>
     S[truong] = gt;
     dungLai();
   }
-  [['k1','k1'],['k2','k2'],['k3','k3'],['k4','k4']].forEach(function(p){
+  [['k1','k1'],['k2','k2'],['k3','k3'],['k4','k4'],['k5','k5']]
+  .forEach(function(p){
     document.getElementById(p[0]).addEventListener('click', function(){
-      chon(['k1','k2','k3','k4'], p[0], 'canh', p[1]);
+      chon(['k1','k2','k3','k4','k5'], p[0], 'canh', p[1]);
     });
   });
   document.getElementById('p1').addEventListener('click', function(){

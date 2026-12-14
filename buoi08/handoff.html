@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INT3303 · Every handoff scheme, on one trip between two base stations</title>
+<style>
+:root{--ink:#1A1F36;--acc:#FF6B35;--teal:#2A9D8F;--pur:#6C5CE7;--mag:#D81E5B;
+      --mut:#5A6272;--line:#E4E8EF;--tint:#F2F4F8;--dark:#141B34;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Calibri,Segoe UI,system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--dark);color:#fff;padding:18px 26px}
+header .k{font-size:12px;letter-spacing:2.5px;color:var(--acc);font-weight:700}
+header h1{margin:4px 0 0;font-family:Cambria,Georgia,serif;font-size:27px;font-weight:700}
+header p{margin:5px 0 0;font-size:14px;color:#AEB8CE;max-width:960px;line-height:1.5}
+main{padding:22px 26px 40px;max-width:1180px;margin:0 auto}
+p.sub{color:var(--mut);font-size:15px;margin:0 0 16px;line-height:1.55}
+p.sub b{color:var(--ink)}
+canvas{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:grab}
+canvas:active{cursor:grabbing}
+canvas.tinh{cursor:default;max-width:520px}
+.dk{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:16px 0;background:var(--tint)}
+.hang{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 26px}
+label.t{display:block;font-size:13.5px;color:var(--mut);margin:0 0 3px}
+label.t b{color:var(--ink);font-size:14.5px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=range]:disabled{accent-color:#B9C0CE;opacity:.45}
+.buoc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
+.nhan{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);
+  font-weight:700;margin:0 6px 0 0}
+.nut{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 15px;
+  font-family:inherit;font-size:13.5px;color:var(--mut);cursor:pointer}
+.nut:hover{border-color:var(--acc);color:var(--ink)}
+.nut.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.so{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0 0}
+.o{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.o .n{font-size:11.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);font-weight:700}
+.o .v{font-size:19px;font-weight:700;margin-top:2px}
+h2{font-family:Cambria,Georgia,serif;font-size:20px;margin:26px 0 8px}
+.ghi{border-left:3px solid var(--acc);padding:2px 0 2px 14px;margin:14px 0;color:var(--mut);
+  font-size:14.5px;line-height:1.6;min-height:72px}
+.ghi b{color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0 0}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--tint);font-weight:700}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.dang td{background:#FFF3EC}
+.nguon{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+.doi{display:grid;grid-template-columns:minmax(300px,520px) 1fr;gap:22px;align-items:start}
+@media (max-width:860px){.doi{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">INT3303 · SESSION 8</div>
+  <h1>Every handoff scheme, on one trip between two base stations</h1>
+  <p>A mobile unit drives from base station A to base station B. The signal it receives from A
+     falls, the signal from B rises, and somewhere along the way the call has to change hands.
+     The four schemes of Figure 13.7a differ only in <i>where</i>. Pick a scheme, watch where it
+     fires, and drag the car back across the crossover to see what goes wrong.</p>
+</header>
+<main>
+
+<p class="sub">The two curves are the received signal strength from each base station. Only one
+of the two is carrying the call at any moment, and the coloured strip under the road records
+which one it was at every point of the trip. Each scheme is a <b>rule for switching</b>, nothing
+more: it reads the two signal strengths and answers one question, hand over or not yet. Drag the
+car along the road to drive it by hand.</p>
+
+<div class="buoc">
+  <span class="nhan">scheme</span>
+  <button class="nut on" data-sc="1">relative signal strength</button>
+  <button class="nut" data-sc="2">with threshold</button>
+  <button class="nut" data-sc="3">with hysteresis</button>
+  <button class="nut" data-sc="4">with both</button>
+  <button class="nut" data-sc="5">prediction</button>
+</div>
+
+<div class="buoc">
+  <span class="nhan">threshold</span>
+  <button class="nut" data-th="18">Th1, high</button>
+  <button class="nut on" data-th="10">Th2, moderate</button>
+  <button class="nut" data-th="3.5">Th3, low</button>
+  <span class="nguon" style="margin:0 0 0 6px">the three levels Figure 13.7a draws</span>
+</div>
+
+<div class="buoc">
+  <span class="nhan">conditions</span>
+  <button class="nut" id="bPha">multipath fading</button>
+  <button class="nut on" id="bTB">average the measurements</button>
+  <button class="nut" id="bMem">soft handoff</button>
+  <span style="width:14px"></span>
+  <button class="nut" id="bDung">pause</button>
+  <button class="nut" id="bDau">restart the trip</button>
+</div>
+
+<div class="dk">
+  <div class="hang">
+    <div>
+      <label class="t">threshold <b>Th</b>, the level at which the serving signal counts as
+        weak: <b><span id="vTh">10</span> dB</b></label>
+      <input type="range" id="sTh" min="2" max="22" step="0.5" value="10">
+    </div>
+    <div>
+      <label class="t">hysteresis margin <b>H</b>, how much stronger the new signal must be:
+        <b><span id="vH">6</span> dB</b></label>
+      <input type="range" id="sH" min="0" max="14" step="0.5" value="6">
+    </div>
+    <div>
+      <label class="t">depth of the multipath fading:
+        <b><span id="vPha">5</span> dB</b></label>
+      <input type="range" id="sPha" min="1" max="10" step="0.5" value="5">
+    </div>
+    <div>
+      <label class="t">speed of the mobile unit:
+        <b><span id="vTD">normal</span></b></label>
+      <input type="range" id="sTD" min="1" max="10" step="1" value="4">
+    </div>
+  </div>
+</div>
+
+<canvas id="c" width="1140" height="640"></canvas>
+
+<div class="so">
+  <div class="o"><div class="n">Serving base station</div><div class="v" id="oBS">A</div></div>
+  <div class="o"><div class="n">Signal from A</div><div class="v" id="oSA">0 dB</div></div>
+  <div class="o"><div class="n">Signal from B</div><div class="v" id="oSB">0 dB</div></div>
+  <div class="o"><div class="n">Handoffs so far</div><div class="v" id="oHO">0</div></div>
+  <div class="o"><div class="n">State of the call</div><div class="v" id="oTT">carried by A</div></div>
+</div>
+
+<div class="ghi" id="loi"></div>
+
+<h2>Where each scheme hands off</h2>
+
+<p class="sub">The labels <b>L1</b> to <b>L4</b> of Figure 13.7a mark <b>positions on the road</b>,
+not one per scheme. There are only three constructions behind them: the point where the two
+signals are equal, the point where the serving signal falls to Th, and the point where the new
+signal beats the serving one by H. The threshold point is the one the figure labels twice, as
+<b>L2</b> when Th is moderate and as <b>L4</b> when Th is low enough to push it past L3. The
+numbers below are not typed in: the page solves the path loss model at the current Th and H, so
+moving either slider moves them. With fading switched on the actual handoff lands near them
+rather than on them, and averaging adds a small delay of its own.</p>
+
+<table id="bang">
+  <tr><th>Scheme</th><th>The rule it applies</th><th>Hands off at</th><th>Position</th></tr>
+</table>
+
+<p class="nguon" id="thuTu"></p>
+
+<div class="doi" style="margin-top:26px">
+  <div>
+    <h2 style="margin-top:0">The hysteresis loop</h2>
+    <canvas id="d" class="tinh" width="520" height="330"></canvas>
+  </div>
+  <div>
+    <h2 style="margin-top:0">Reading it</h2>
+    <p class="sub">The horizontal axis is the one quantity the hysteresis rule looks at, the
+    <b>difference</b> between the two signals. The vertical axis is the answer: which base
+    station holds the call. The relation between them is not a function of the difference alone.
+    At a difference of zero the call may sit on either branch, and which one it sits on depends
+    on where it came from. That is what makes the figure a loop rather than a line.</p>
+    <p class="sub">Drive the car and watch the operating point travel the loop. Going from A to
+    B it stays on the lower branch until the difference passes <b>+H</b>, then jumps up. Coming
+    back it stays on the upper branch until the difference passes <b>&minus;H</b>. The
+    two jumps happen at different places, and the gap between them is the whole width of the
+    loop, <b>2H</b>. A rule with no memory would switch at zero in both directions, which is the
+    loop collapsed to a single point.</p>
+    <p class="sub">Set <b>H</b> to zero and the loop closes. Then switch the fading on: the
+    difference now jitters across zero, and every crossing is a handoff. That repeated
+    switching back and forth is the failure the margin exists to prevent.</p>
+  </div>
+</div>
+
+<h2>Hard handoff and soft handoff</h2>
+
+<p class="sub">Everything above assumed that the old connection is released at the instant the
+new one is made, so the call is on exactly one base station at a time. Press <b>soft handoff</b>
+and that assumption is dropped: while the two signals are within <b>H</b> of each other the
+mobile unit keeps both connections, and the call is released from the old base station only
+after it leaves that window. The road shows two live links instead of one, and the strip under it
+shows the overlap.</p>
+
+<table>
+  <tr><th></th><th>Hard handoff</th><th>Soft handoff</th></tr>
+  <tr><td><b>Connections held</b></td>
+      <td>One at a time. The old one is broken, then the new one is made.</td>
+      <td>More than one at a time, through the transition.</td></tr>
+  <tr><td><b>What the switching instant costs</b></td>
+      <td>A brief break in the connection, which is why the schemes above are judged on
+          switching at the right moment.</td>
+      <td>No break, since the new connection is already carrying the call before the old one
+          goes.</td></tr>
+  <tr><td><b>What it costs instead</b></td>
+      <td>Nothing extra while the call is steady.</td>
+      <td>Channel resources at two base stations for the duration of the overlap.</td></tr>
+  <tr><td><b>Effect of a ping-pong</b></td>
+      <td>Every switch is another break, so repeated switching is directly audible.</td>
+      <td>Both base stations are in the set already, so switching between them costs much
+          less.</td></tr>
+</table>
+
+<h2>The model on screen</h2>
+
+<p class="nguon">Both curves come from one path loss expression,
+<b>S = &minus;10&thinsp;n&thinsp;log<sub>10</sub>&thinsp;d</b> with exponent <b>n = 4</b>,
+measured from each base station, with <i>d</i> in units of the distance between the two. The
+vertical axis is therefore in decibels relative to an arbitrary reference, and only differences
+along it mean anything. Exponent 4 is the value the textbook uses when it describes how transmit
+power scales with cell radius. The curves are clipped close to each base station, where a path
+loss expression of this form stops being meaningful.</p>
+
+<p class="nguon">Figure 13.7a carries no numbers, so none are claimed here. What the page does
+claim is the <i>ordering</i> of the four positions, and that it reproduces: with Th and H at
+their starting values the four rules fire in the order the figure draws them. The multipath
+fading is a fixed sum of three sinusoids in position, chosen to be visible rather than measured
+from anything, and the two base stations are given different ones so their fluctuations are
+independent. Averaging is a sliding mean over the recent part of the trip, which is what removes
+the rapid fluctuation the textbook says must be removed before a handoff decision is taken. It
+is a mean over measurements already taken, so it necessarily lags the present value, and with
+the fading switched off the handoff still lands a little past the position the clean curves
+predict. That small delay is a cost of averaging, not an error in the drawing.</p>
+
+<p class="nguon">The prediction scheme is the one place where the page has to invent a mechanism.
+The textbook names prediction techniques and reports that they perform better than the
+threshold schemes, but does not give an algorithm. The one here is the simplest that deserves
+the name: take the averaged signal, measure how fast it is changing, extend that straight line a
+short distance ahead, and apply the threshold and hysteresis rule to the extended values instead
+of the present ones. Treat it as an instance of the idea, not as the published method.</p>
+
+<p class="nguon">Source: Beard and Stallings, <i>Wireless Communication Networks and Systems</i>,
+Global Edition, section 13.1, Handoff, including Figure 13.7a and Figure 13.7b. The nine
+performance metrics, the distinction between network initiated and mobile assisted handoff, and
+the list of prediction techniques are in the same subsection and are not animated here.</p>
+
+<script>
+(function(){
+  // ---- khung ve -----------------------------------------------------
+  var C = document.getElementById('c'), g = C.getContext('2d');
+  var D = document.getElementById('d'), gd = D.getContext('2d');
+  var INK='#1A1F36', MUT='#5A6272', ACC='#FF6B35', TEAL='#2A9D8F',
+      MAG='#D81E5B', PUR='#6C5CE7', LINE='#E4E8EF', TINT='#F2F4F8';
+
+  // Khung bieu do tren canvas chinh
+  var GX0=92, GX1=1072, GY0=64, GY1=326;
+  var SMAX = 52;                     // tran truc doc, dB
+  // Khung canh duong di. RY la mat dat, CAO_COT la chieu cao cot ang-ten.
+  // Dinh cot cong vanh song phai nam duoi nhan truc cua bieu do o GY1 + 26.
+  var RY = 476, CAO_COT = 74;
+  // Dai ghi lai tram nao dang phuc vu
+  var BY0 = 540, BY1 = 572;
+
+  // ---- mo hinh ------------------------------------------------------
+  var N_LOSS = 4;                    // so mu suy hao duong truyen
+  var D_CAT  = 0.06;                 // chan duoi khoang cach, tranh log(0)
+  var S_MIN  = 4.0;                  // muc toi thieu con giu duoc cuoc goi, dB
+  var X_DAU = 0.05, X_CUOI = 0.95;   // hai dau hanh trinh
+  var LEAD  = 0.07;                  // tam du bao, don vi khoang cach A toi B
+  var W_TB  = 0.020;                 // be rong cua so lay trung binh
+  var MUC_CAT = sach(0.5);           // muc tin hieu tai diem hai duong cat nhau
+
+  function sach(d){ return -10 * N_LOSS * Math.log10(Math.max(d, D_CAT)); }
+  function sA(x){ return sach(x); }
+  function sB(x){ return sach(1 - x); }
+
+  // Pha-ding da duong: tong ba sin theo vi tri, co dinh nen lap lai duoc.
+  // Hai tram dung pha khac nhau de hai dao dong doc lap voi nhau.
+  function pha(x, hat){
+    var s = hat * 1.7;
+    return (Math.sin(125.7*x + s) + 0.7*Math.sin(228.4*x + 2.1*s)
+            + 0.5*Math.sin(357.2*x + 3.3*s)) / 2.2;
+  }
+
+  var S = {
+    sc: 1,                // so hieu phuong an 1..5
+    x: X_DAU, huong: 1,   // vi tri va chieu di
+    phuc: 'A',            // tram dang phuc vu
+    them: false,          // soft handoff: dang giu ca hai ket noi
+    soHO: 0, soRoi: 0,
+    dangRoi: false,
+    Th: 10, H: 6, bienPha: 5, tocDo: 4,
+    coPha: false, coTB: true, coMem: false,
+    chay: true, keo: false,
+    vet: [],              // lich su: {x, phuc, them, roi}
+    luu: []               // lich su do: {x, a, b} de lay trung binh
+  };
+
+  // ---- do tin hieu --------------------------------------------------
+  function thoSA(x){ return sA(x) + (S.coPha ? S.bienPha * pha(x, 1) : 0); }
+  function thoSB(x){ return sB(x) + (S.coPha ? S.bienPha * pha(x, 2) : 0); }
+
+  // Trung binh truot tren phan hanh trinh vua di qua. Khong bat trung binh
+  // thi quyet dinh doc thang gia tri tho, va day la luc ping-pong hien ra.
+  function doDuoc(){
+    var a = thoSA(S.x), b = thoSB(S.x);
+    S.luu.push({x:S.x, a:a, b:b});
+    if (S.luu.length > 900) S.luu.shift();
+    if (!S.coTB) return {a:a, b:b, da:0, db:0};
+    var ta=0, tb=0, dem=0;
+    for (var i=S.luu.length-1; i>=0; i--){
+      if (Math.abs(S.luu[i].x - S.x) > W_TB) break;
+      ta += S.luu[i].a; tb += S.luu[i].b; dem++;
+    }
+    if (!dem) return {a:a, b:b, da:0, db:0};
+    var ma = ta/dem, mb = tb/dem;
+    // Do do doc bang cach so voi mau cu nhat con trong cua so
+    var cu = S.luu[Math.max(0, S.luu.length - dem)];
+    var dx = S.x - cu.x;
+    var da = 0, db = 0;
+    if (Math.abs(dx) > 1e-6){ da = (a - cu.a)/dx; db = (b - cu.b)/dx; }
+    return {a:ma, b:mb, da:da, db:db};
+  }
+
+  // ---- luat chuyen giao --------------------------------------------
+  // Viet doi xung theo tram dang phuc vu, nen chieu ve cung chay dung.
+  function nenChuyen(cur, oth, dcur, doth){
+    switch (S.sc){
+      case 1: return oth > cur;
+      case 2: return cur < S.Th && oth > cur;
+      case 3: return oth > cur + S.H;
+      case 4: return cur < S.Th && oth > cur + S.H;
+      case 5:
+        var pc = cur + dcur * LEAD * S.huong, po = oth + doth * LEAD * S.huong;
+        return pc < S.Th && po > pc + S.H;
+    }
+    return false;
+  }
+
+  // Hinh 13.7a danh dau L1 toi L4 theo VI TRI tren truc, khong phai moi
+  // phuong an mot nhan. Chi co ba cau truc hinh hoc:
+  //   diem cat     S_A = S_B                    -> L1
+  //   diem nguong  S_A = Th                     -> L2 neu Th vua, L4 neu Th thap
+  //   diem bien    S_B = S_A + H                -> L3
+  // Giai tu mo hinh:  S_A = Th      ->  x = 10^(-Th / (10 n))
+  //                   S_B = S_A + H ->  x = 1 / (1 + 10^(-H / (10 n)))
+  function xTh(){ return Math.pow(10, -S.Th / (10 * N_LOSS)); }
+  function xH(){  return 1 / (1 + Math.pow(10, -S.H / (10 * N_LOSS))); }
+  function xRoi(){ return Math.pow(10, -S_MIN / (10 * N_LOSS)); }
+  function tenTh(){
+    var xt = xTh();
+    if (xt < 0.5) return 'Th';       // nguong cao, dat truoc diem cat
+    return (xt <= xH()) ? 'L2' : 'L4';
+  }
+  function mocL(){
+    return [{x:0.5,    ten:'L1', mo:'the two signals are equal'},
+            {x:xTh(),  ten:tenTh(), mo:'the serving signal reaches Th'},
+            {x:xH(),   ten:'L3', mo:'the new signal beats the serving one by H'}];
+  }
+  // Vi tri phuong an dang chon se ra quyet dinh, tren duong cong sach.
+  function xPa(){
+    switch (S.sc){
+      case 1: return 0.5;
+      case 2: return Math.max(0.5, xTh());
+      case 3: return xH();
+      case 4: return Math.max(xTh(), xH());
+    }
+    return null;                     // du bao khong co diem co dinh
+  }
+
+  // ---- toa do -------------------------------------------------------
+  function px(x){ return GX0 + x * (GX1 - GX0); }
+  function py(s){ return GY1 - Math.max(0, Math.min(SMAX, s)) / SMAX * (GY1 - GY0); }
+  function xp(p){ return (p - GX0) / (GX1 - GX0); }
+
+  // ---- ve chung -----------------------------------------------------
+  function chu(t, x, y, co, mau, canh, dam){
+    g.font = (dam ? '700 ' : '') + co + 'px Calibri, Segoe UI, sans-serif';
+    g.fillStyle = mau; g.textAlign = canh || 'left'; g.textBaseline = 'middle';
+    g.fillText(t, x, y);
+  }
+  function net(x0,y0,x1,y1,mau,w,gach){
+    g.save(); g.strokeStyle=mau; g.lineWidth=w||1; if (gach) g.setLineDash(gach);
+    g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.stroke(); g.restore();
+  }
+
+  // Cot ang-ten: chan de, than, hai canh tay
+  function cot(x, y, cao, mau, sang){
+    g.save();
+    g.strokeStyle = mau; g.lineWidth = 3; g.lineCap='round';
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - cao); g.stroke();
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(x - 11, y - cao + 9); g.lineTo(x, y - cao);
+    g.lineTo(x + 11, y - cao + 9);
+    g.moveTo(x - 8, y - cao + 20); g.lineTo(x, y - cao + 12);
+    g.lineTo(x + 8, y - cao + 20);
+    g.stroke();
+    g.fillStyle = mau;
+    g.beginPath(); g.moveTo(x-9, y); g.lineTo(x+9, y); g.lineTo(x+5, y-9);
+    g.lineTo(x-5, y-9); g.closePath(); g.fill();
+    if (sang){
+      for (var k=1;k<=2;k++){
+        g.strokeStyle = mau; g.lineWidth = 1.8; g.globalAlpha = 0.52 - 0.16*k;
+        g.beginPath(); g.arc(x, y - cao, 9 + k*8, -Math.PI*0.92, -Math.PI*0.08); g.stroke();
+      }
+    }
+    g.restore();
+  }
+
+  // Chiec xe nhin ngang
+  function xe(x, y){
+    g.save();
+    g.fillStyle = INK;
+    g.beginPath();
+    g.moveTo(x-20, y); g.lineTo(x-20, y-9); g.lineTo(x-9, y-9);
+    g.lineTo(x-4, y-17); g.lineTo(x+9, y-17); g.lineTo(x+12, y-9);
+    g.lineTo(x+20, y-9); g.lineTo(x+20, y); g.closePath(); g.fill();
+    g.fillStyle = '#fff';
+    g.beginPath(); g.moveTo(x-6, y-10); g.lineTo(x-3, y-15); g.lineTo(x+7, y-15);
+    g.lineTo(x+9, y-10); g.closePath(); g.fill();
+    g.fillStyle = MUT;
+    g.beginPath(); g.arc(x-11, y, 4.4, 0, 6.3); g.fill();
+    g.beginPath(); g.arc(x+11, y, 4.4, 0, 6.3); g.fill();
+    g.restore();
+  }
+
+  // ---- ve bieu do ---------------------------------------------------
+  function veDoThi(do_){
+    var i, x, p;
+    // luoi ngang
+    for (var s=0; s<=SMAX; s+=10){
+      net(GX0, py(s), GX1, py(s), LINE, 1);
+      chu(s + '', GX0 - 9, py(s), 12.5, MUT, 'right');
+    }
+    chu('received signal strength, dB relative', GX0 - 9, 16, 13, MUT, 'left', true);
+
+    // vung duoi muc toi thieu
+    g.save(); g.fillStyle = 'rgba(216,30,91,0.06)';
+    g.fillRect(GX0, py(S_MIN), GX1-GX0, GY1 - py(S_MIN)); g.restore();
+    net(GX0, py(S_MIN), GX1, py(S_MIN), MAG, 1.4, [5,4]);
+    chu('minimum acceptable signal', GX1 - 4, py(S_MIN) - 11, 12.5, MAG, 'right');
+
+    // nguong Th, chi ve khi phuong an co dung
+    var dungTh = (S.sc===2 || S.sc===4 || S.sc===5);
+    if (dungTh){
+      net(GX0, py(S.Th), GX1, py(S.Th), ACC, 1.6, [7,4]);
+      chu('Th = ' + S.Th.toFixed(1) + ' dB', GX0 + 6, py(S.Th) - 12, 13, ACC, 'left', true);
+    }
+
+    // hai duong sach, va duong S_A + H khi co hysteresis
+    var dungH = (S.sc===3 || S.sc===4 || S.sc===5);
+    function duong(f, mau, w, gach){
+      g.save(); g.strokeStyle=mau; g.lineWidth=w; if(gach) g.setLineDash(gach);
+      g.beginPath();
+      for (i=0;i<=400;i++){ x = i/400; p = py(f(x));
+        if (i===0) g.moveTo(px(x), p); else g.lineTo(px(x), p); }
+      g.stroke(); g.restore();
+    }
+    if (dungH){
+      duong(function(x){ return sA(x) + S.H; }, TEAL, 1.3, [4,4]);
+      duong(function(x){ return sB(x) + S.H; }, PUR, 1.3, [4,4]);
+    }
+
+    // vet tin hieu tho da di qua, de thay pha-ding
+    if (S.coPha && S.luu.length > 2){
+      g.save(); g.lineWidth = 1;
+      for (var k=0;k<2;k++){
+        g.strokeStyle = k ? 'rgba(108,92,231,0.30)' : 'rgba(42,157,143,0.30)';
+        g.beginPath();
+        for (i=0;i<S.luu.length;i++){
+          var q = S.luu[i], v = py(k ? q.b : q.a);
+          if (i===0) g.moveTo(px(q.x), v); else g.lineTo(px(q.x), v);
+        }
+        g.stroke();
+      }
+      g.restore();
+    }
+
+    duong(sA, TEAL, 2.6);
+    duong(sB, PUR, 2.6);
+    chu('from A', px(0.11), py(sA(0.11)) - 15, 14, TEAL, 'left', true);
+    chu('from B', px(0.89), py(sB(0.89)) - 15, 14, PUR, 'right', true);
+    if (dungH){
+      chu('S from A, plus H', px(0.30), py(sA(0.30) + S.H) - 13, 12.5, TEAL, 'left');
+    }
+
+    // Ba cau truc hinh hoc, cong vi tri phuong an dang chon dung de quyet dinh.
+    // Hai moc co the sat nhau, nen nhan nao qua gan nhan truoc thi day len
+    // hang thu hai thay vi de de chu len nhau.
+    var L = mocL().slice().sort(function(a,b){ return a.x - b.x; }), xq = xPa();
+    var truoc = -1e9;
+    for (i=0;i<L.length;i++){
+      var pxi = px(L[i].x);
+      var on = (xq !== null && Math.abs(L[i].x - xq) < 1e-9);
+      var hai = (pxi - truoc) < 34;
+      var yn = hai ? GY0 - 38 : GY0 - 18;
+      truoc = hai ? truoc : pxi;
+      net(pxi, yn + 17, pxi, GY1 + 10, on ? ACC : '#C3CAD8', on ? 2 : 1, on ? null : [3,4]);
+      g.save();
+      g.fillStyle = on ? ACC : '#fff';
+      g.strokeStyle = on ? ACC : '#C3CAD8'; g.lineWidth = 1;
+      g.beginPath(); g.roundRect(pxi - 14, yn, 28, 17, 4); g.fill(); g.stroke();
+      g.restore();
+      chu(L[i].ten, pxi, yn + 8.5, 12.5, on ? '#fff' : MUT, 'center', true);
+    }
+
+    // vi tri hien tai
+    net(px(S.x), GY0, px(S.x), BY1, '#9AA3B4', 1.2, [2,4]);
+    function hat(v, mau){
+      g.save(); g.fillStyle = mau; g.strokeStyle='#fff'; g.lineWidth=2;
+      g.beginPath(); g.arc(px(S.x), py(v), 6, 0, 6.3); g.fill(); g.stroke(); g.restore();
+    }
+    hat(do_.a, TEAL); hat(do_.b, PUR);
+
+    // truc ngang
+    net(GX0, GY1, GX1, GY1, MUT, 1.4);
+  }
+
+  // ---- ve canh duong -------------------------------------------------
+  function veCanh(do_){
+    var xa = px(0), xb = px(1);
+    // mat dat
+    net(GX0 - 10, RY, GX1 + 10, RY, '#C3CAD8', 2);
+    g.save(); g.fillStyle = TINT; g.fillRect(GX0 - 10, RY, GX1-GX0+20, 14); g.restore();
+
+    // hai cot
+    cot(xa, RY, CAO_COT, TEAL, S.phuc==='A' || S.them);
+    cot(xb, RY, CAO_COT, PUR,  S.phuc==='B' || S.them);
+    chu('base station A', xa, RY + 28, 14, TEAL, 'center', true);
+    chu('base station B', xb, RY + 28, 14, PUR,  'center', true);
+
+    // tuyen lien lac dang mo
+    var cx = px(S.x), cy = RY - 18;
+    function tuyen(tx, mau, net_){
+      g.save(); g.strokeStyle = mau; g.lineWidth = net_ ? 2.6 : 1.4;
+      if (net_) g.setLineDash([]); else g.setLineDash([5,5]);
+      g.globalAlpha = net_ ? 0.95 : 0.22;
+      g.beginPath(); g.moveTo(tx, RY - CAO_COT);
+      g.quadraticCurveTo((tx + cx)/2, RY - CAO_COT - 20, cx, cy);
+      g.stroke(); g.restore();
+    }
+    var moA = (S.phuc==='A') || (S.them);
+    var moB = (S.phuc==='B') || (S.them);
+    tuyen(xa, TEAL, moA && !S.dangRoi);
+    tuyen(xb, PUR,  moB && !S.dangRoi);
+
+    xe(cx, RY);
+    if (S.dangRoi){
+      g.save(); g.fillStyle = MAG;
+      g.beginPath(); g.roundRect(cx - 44, RY - 52, 88, 20, 5); g.fill(); g.restore();
+      chu('call dropped', cx, RY - 42, 13, '#fff', 'center', true);
+    } else if (S.them){
+      g.save(); g.fillStyle = ACC;
+      g.beginPath(); g.roundRect(cx - 52, RY - 52, 104, 20, 5); g.fill(); g.restore();
+      chu('two links held', cx, RY - 42, 13, '#fff', 'center', true);
+    }
+
+    // dai ghi tram phuc vu doc theo hanh trinh
+    g.save(); g.fillStyle='#fff'; g.strokeStyle=LINE; g.lineWidth=1;
+    g.beginPath(); g.roundRect(GX0, BY0, GX1-GX0, BY1-BY0, 5); g.fill(); g.stroke();
+    g.restore();
+    g.save();
+    g.beginPath(); g.roundRect(GX0, BY0, GX1-GX0, BY1-BY0, 5); g.clip();
+    // Moi khung sinh mot mau, be hon mot pixel, nen phai gop cac mau lien
+    // tiep cung mau thanh mot doan roi moi to. To tung mau mot thi ra rang luoc.
+    function mau(v){
+      return v.roi ? 'rgba(216,30,91,0.80)'
+           : v.them ? 'rgba(255,107,53,0.85)'
+           : (v.phuc === 'A' ? 'rgba(42,157,143,0.78)' : 'rgba(108,92,231,0.78)');
+    }
+    var i0 = 0;
+    for (var i=1;i<=S.vet.length;i++){
+      if (i < S.vet.length && mau(S.vet[i]) === mau(S.vet[i0])) continue;
+      var xa_ = px(S.vet[i0].x), xb_ = px(S.vet[i-1].x);
+      var t0 = Math.min(xa_, xb_), t1 = Math.max(xa_, xb_);
+      g.fillStyle = mau(S.vet[i0]);
+      g.fillRect(t0, BY0, Math.max(t1 - t0, 1.6), BY1-BY0);
+      i0 = i;
+    }
+    g.restore();
+    chu('which base station carried the call, along the trip', GX0, BY1 + 15, 13, MUT);
+    var lg = [[TEAL,'A'],[PUR,'B'],[ACC,'both'],[MAG,'dropped']], lx = GX1;
+    for (var j=lg.length-1;j>=0;j--){
+      g.font='13px Calibri, sans-serif';
+      var tw = g.measureText(lg[j][1]).width;
+      chu(lg[j][1], lx, BY1 + 15, 13, MUT, 'right');
+      g.save(); g.fillStyle = lg[j][0];
+      g.beginPath(); g.roundRect(lx - tw - 18, BY1 + 9, 12, 12, 3); g.fill(); g.restore();
+      lx -= tw + 32;
+    }
+
+    // thang vi tri
+    chu('position along the road, from A to B', px(0.5), GY1 + 26, 13, MUT, 'center');
+    for (var t=0;t<=10;t++){
+      var xx = px(t/10);
+      net(xx, GY1, xx, GY1 + 6, '#C3CAD8', 1);
+      chu((t/10).toFixed(1), xx, GY1 + 15, 11.5, '#98A1B2', 'center');
+    }
+  }
+
+  // ---- ve vong tre -------------------------------------------------
+  function veVong(do_){
+    var W=D.width, Ht=D.height;
+    gd.clearRect(0,0,W,Ht);
+    var x0=66, x1=W-26, y0=38, y1=Ht-54;
+    var MX = 20;                      // tran truc ngang, dB
+    function pxd(v){ return (x0+x1)/2 + v/MX * (x1-x0)/2; }
+    var yA = y1 - 26, yB = y0 + 26;
+
+    gd.font='700 13px Calibri, sans-serif'; gd.fillStyle=MUT;
+    gd.textAlign='left'; gd.textBaseline='middle';
+    gd.fillText('carries the call', x0 - 60, y0 + 8);
+
+    // truc
+    gd.strokeStyle='#C3CAD8'; gd.lineWidth=1.2;
+    gd.beginPath(); gd.moveTo(x0, y1); gd.lineTo(x1, y1); gd.stroke();
+    gd.beginPath(); gd.moveTo(pxd(0), y0); gd.lineTo(pxd(0), y1); gd.stroke();
+    gd.font='12.5px Calibri, sans-serif'; gd.textAlign='center'; gd.fillStyle='#98A1B2';
+    for (var v=-20; v<=20; v+=10){
+      gd.beginPath(); gd.moveTo(pxd(v), y1); gd.lineTo(pxd(v), y1+5); gd.stroke();
+      gd.fillText((v>0?'+':'') + v, pxd(v), y1+16);
+    }
+    gd.fillStyle=MUT; gd.font='13px Calibri, sans-serif';
+    gd.fillText('signal from B minus signal from A, dB', (x0+x1)/2, y1+38);
+    gd.textAlign='right'; gd.font='700 14px Calibri, sans-serif';
+    gd.fillStyle=TEAL; gd.fillText('A', x0 - 10, yA);
+    gd.fillStyle=PUR;  gd.fillText('B', x0 - 10, yB);
+
+    var H = Math.max(S.H, 0.001);
+    // nhanh duoi: dang o A, keo dai toi +H
+    gd.lineWidth=3; gd.lineCap='round';
+    gd.strokeStyle=TEAL;
+    gd.beginPath(); gd.moveTo(pxd(-MX), yA); gd.lineTo(pxd(H), yA); gd.stroke();
+    gd.strokeStyle=PUR;
+    gd.beginPath(); gd.moveTo(pxd(-H), yB); gd.lineTo(pxd(MX), yB); gd.stroke();
+
+    // hai buoc nhay
+    function nhay(xv, yFrom, yTo, mau, nhan){
+      gd.save(); gd.strokeStyle=mau; gd.lineWidth=2.4; gd.setLineDash([]);
+      gd.beginPath(); gd.moveTo(pxd(xv), yFrom); gd.lineTo(pxd(xv), yTo); gd.stroke();
+      var d = (yTo < yFrom) ? -1 : 1;
+      gd.fillStyle=mau; gd.beginPath();
+      gd.moveTo(pxd(xv), yTo); gd.lineTo(pxd(xv)-5, yTo - d*9);
+      gd.lineTo(pxd(xv)+5, yTo - d*9); gd.closePath(); gd.fill();
+      gd.font='700 12.5px Calibri, sans-serif'; gd.textAlign='center';
+      gd.fillText(nhan, pxd(xv), (yFrom+yTo)/2 + (d<0 ? -0 : 0));
+      gd.restore();
+    }
+    nhay(H, yA, yB, PUR, '');
+    nhay(-H, yB, yA, TEAL, '');
+    gd.save(); gd.font='700 12.5px Calibri, sans-serif'; gd.textAlign='center';
+    gd.fillStyle=PUR;  gd.fillText('+H', pxd(H), y0 + 8);
+    gd.fillStyle=TEAL; gd.fillText('−H', pxd(-H), y1 - 8);
+    gd.restore();
+
+    // be rong vong
+    if (H > 0.4){
+      gd.save(); gd.strokeStyle=ACC; gd.lineWidth=1.3; gd.setLineDash([4,4]);
+      var ym=(yA+yB)/2;
+      gd.beginPath(); gd.moveTo(pxd(-H), ym); gd.lineTo(pxd(H), ym); gd.stroke();
+      gd.restore();
+      gd.fillStyle=ACC; gd.font='700 12.5px Calibri, sans-serif'; gd.textAlign='center';
+      gd.fillText('2H = ' + (2*S.H).toFixed(1) + ' dB', pxd(0), ym - 12);
+    } else {
+      gd.fillStyle=MAG; gd.font='700 12.5px Calibri, sans-serif'; gd.textAlign='center';
+      gd.fillText('H = 0, the loop has closed', pxd(0), (yA+yB)/2 - 12);
+    }
+
+    // diem lam viec
+    var dif = do_.b - do_.a;
+    var ypt = (S.phuc === 'A') ? yA : yB;
+    gd.save();
+    gd.fillStyle = ACC; gd.strokeStyle='#fff'; gd.lineWidth=2.4;
+    gd.beginPath(); gd.arc(pxd(Math.max(-MX, Math.min(MX, dif))), ypt, 7.5, 0, 6.3);
+    gd.fill(); gd.stroke(); gd.restore();
+  }
+
+  // ---- bang vi tri --------------------------------------------------
+  var BANG = document.getElementById('bang');
+  var MO_TA = [
+    ['relative signal strength',
+     'the other signal is stronger than the serving one'],
+    ['with threshold',
+     'the serving signal is below Th, <i>and</i> the other one is stronger'],
+    ['with hysteresis',
+     'the other signal exceeds the serving one by the margin H'],
+    ['with both',
+     'the serving signal is below Th, <i>and</i> the other one exceeds it by H']
+  ];
+  function veBang(){
+    var L = mocL(), xt = L[1].x, xh = L[2].x;
+    var vt = [0.5, Math.max(0.5, xt), xh, Math.max(xt, xh)];
+    var nhan = [L[0].ten, (xt < 0.5 ? L[0].ten : L[1].ten),
+                L[2].ten, (xt > xh ? L[1].ten : L[2].ten)];
+    var h = '<tr><th>Scheme</th><th>The test it applies</th><th>Hands off at</th>'
+          + '<th>Position</th></tr>';
+    for (var i=0;i<4;i++){
+      h += '<tr class="' + (S.sc === i+1 ? 'dang' : '') + '"><td><b>' + MO_TA[i][0]
+         + '</b></td><td>' + MO_TA[i][1] + '</td><td><b>' + nhan[i] + '</b></td>'
+         + '<td class="num">' + vt[i].toFixed(3) + '</td></tr>';
+    }
+    h += '<tr class="' + (S.sc === 5 ? 'dang' : '')
+       + '"><td><b>prediction</b></td><td>the same test as the row above, applied to values '
+       + 'extrapolated a short distance ahead</td><td>earlier than the row above</td>'
+       + '<td class="num">no fixed point</td></tr>';
+    BANG.innerHTML = h;
+
+    var cao = (xt < 0.5), thap = (xt > xh);
+    var t;
+    if (cao){
+      t = 'Th is now <b>above the level at which the two curves cross</b> ('
+        + MUC_CAT.toFixed(1) + ' dB), so the threshold is already satisfied when the signals '
+        + 'become equal. The second scheme therefore hands off at <b>L1</b>, in exactly the '
+        + 'same place as the first. This is the case the textbook labels <b>Th1</b>, and the '
+        + 'figure draws no separate position for it.';
+    } else if (!thap){
+      t = 'Th is <b>below the crossover level and the threshold point falls before L3</b>, so '
+        + 'the second scheme fires at <b>L2</b> and the fourth, needing both conditions, waits '
+        + 'for <b>L3</b>. The four positions come in the order the figure draws them, '
+        + '<b>L1 &lt; L2 &lt; L3</b>. This is the case labelled <b>Th2</b>.';
+    } else {
+      t = 'Th is <b>low enough that the threshold point falls past L3</b>, so it is now the '
+        + 'threshold that decides and both the second and the fourth scheme hand off at '
+        + '<b>L4</b> = ' + xt.toFixed(3) + '. This is the case labelled <b>Th3</b>. Watch the '
+        + 'serving signal on the way there: ' + (xt > xRoi()
+          ? 'it passes below the minimum acceptable level <b>before</b> the handoff arrives, '
+            + 'and the call is lost waiting for a rule that was set too late.'
+          : 'it is already well inside the shaded band, with little margin left.');
+    }
+    document.getElementById('thuTu').innerHTML = t;
+  }
+
+  // ---- loi dan theo phuong an --------------------------------------
+  var LOI = {
+    1: '<b>Relative signal strength.</b> The rule reads one thing, which of the two signals is '
+     + 'larger, so the handoff lands exactly at the crossover at L1. Switch the <b>multipath '
+     + 'fading</b> on, then turn <b>average the measurements</b> off, and watch the handoff '
+     + 'count climb: near the crossover the two faded signals trade places again and again, and '
+     + 'every trade is another handoff. That is the ping-pong effect, and it is the reason the '
+     + 'other three schemes exist.',
+    2: '<b>With threshold.</b> A handoff is now allowed only once the serving signal has fallen '
+     + 'below Th. Push Th high, above the crossover level, and the threshold is already '
+     + 'satisfied when the curves cross, so this behaves exactly like the first scheme. Pull Th '
+     + 'down and the handoff is pushed out to L2 and then L4, past the crossover, where the '
+     + 'mobile unit is being served by the weaker of the two base stations. Pull it down far '
+     + 'enough and the serving signal crosses the minimum acceptable level first: the call is '
+     + 'lost before the handoff it was waiting for.',
+    3: '<b>With hysteresis.</b> The new signal must beat the old one by a margin H, so the rule '
+     + 'now depends on which base station holds the call, not only on the two signal strengths. '
+     + 'That asymmetry is the whole point. Turn the fading on and leave the averaging off: the '
+     + 'count stays low, because a fluctuation smaller than H cannot trigger anything. Drag the '
+     + 'car back and forth across the crossover and the two switching points are visibly in '
+     + 'different places.',
+    4: '<b>With both.</b> Both conditions must hold, so the handoff happens at whichever comes '
+     + 'later. For a high or moderate threshold the margin decides and the handoff sits at L3; '
+     + 'for a low threshold the threshold decides and it sits at L4. This is the scheme the '
+     + 'textbook describes as the one in practical use.',
+    5: '<b>Prediction.</b> The same test as the previous scheme, but applied to where the '
+     + 'signals are heading rather than where they are. Because the decision is taken on the '
+     + 'extrapolated values, the handoff fires before the present values would allow it, which '
+     + 'buys the time a low threshold otherwise eats. Set Th low enough to lose the call on the '
+     + 'previous scheme, then come back here: the same threshold no longer loses it.'
+  };
+
+  // ---- cap nhat so ---------------------------------------------------
+  function raSo(do_){
+    document.getElementById('oBS').textContent = S.them ? 'A and B' : S.phuc;
+    document.getElementById('oSA').textContent = do_.a.toFixed(1) + ' dB';
+    document.getElementById('oSB').textContent = do_.b.toFixed(1) + ' dB';
+    document.getElementById('oHO').textContent = S.soHO
+      + (S.soRoi ? '   (' + S.soRoi + ' lost)' : '');
+    var tt = S.dangRoi ? 'call dropped'
+           : S.them ? 'carried by both'
+           : 'carried by ' + S.phuc;
+    var e = document.getElementById('oTT');
+    e.textContent = tt;
+    e.style.color = S.dangRoi ? MAG : (S.them ? ACC : INK);
+  }
+
+  // ---- mot buoc mo phong --------------------------------------------
+  function buoc(){
+    var do_ = doDuoc();
+    var cur = (S.phuc === 'A') ? do_.a : do_.b;
+    var oth = (S.phuc === 'A') ? do_.b : do_.a;
+    var dcur = (S.phuc === 'A') ? do_.da : do_.db;
+    var doth = (S.phuc === 'A') ? do_.db : do_.da;
+
+    // soft handoff: giu ca hai khi hai tin hieu cach nhau trong H
+    S.them = S.coMem && Math.abs(do_.a - do_.b) <= Math.max(S.H, 1.0);
+
+    // mat cuoc goi khi tin hieu tot nhat dang duoc dung tut duoi muc toi thieu
+    var manh = S.them ? Math.max(cur, oth) : cur;
+    var roi = manh < S_MIN;
+    if (roi && !S.dangRoi) S.soRoi++;
+    S.dangRoi = roi;
+
+    // Cuoc goi mat roi thi luat van chay: chuyen giao den sau khi da mat
+    // chinh la dieu sach canh bao voi nguong qua thap.
+    if (nenChuyen(cur, oth, dcur, doth)){
+      S.phuc = (S.phuc === 'A') ? 'B' : 'A';
+      S.soHO++;
+    }
+
+    S.vet.push({x:S.x, phuc:S.phuc, them:S.them, roi:S.dangRoi});
+    if (S.vet.length > 4000) S.vet.shift();
+    return do_;
+  }
+
+  function ve(){
+    g.clearRect(0,0,C.width,C.height);
+    var do_ = buoc();
+    veDoThi(do_);
+    veCanh(do_);
+    veVong(do_);
+    raSo(do_);
+  }
+
+  // ---- dieu khien ----------------------------------------------------
+  function datSc(n){
+    S.sc = n;
+    var b = document.querySelectorAll('[data-sc]');
+    for (var i=0;i<b.length;i++) b[i].classList.toggle('on', +b[i].dataset.sc === n);
+    document.getElementById('sTh').disabled = !(n===2 || n===4 || n===5);
+    document.getElementById('sH').disabled  = !(n===3 || n===4 || n===5);
+    document.getElementById('loi').innerHTML = LOI[n];
+    lamLai();
+    veBang();
+  }
+  function lamLai(){
+    S.x = X_DAU; S.huong = 1; S.phuc = 'A'; S.soHO = 0; S.soRoi = 0;
+    S.dangRoi = false; S.them = false; S.vet = []; S.luu = [];
+  }
+
+  var bs = document.querySelectorAll('[data-sc]');
+  for (var i=0;i<bs.length;i++){
+    bs[i].addEventListener('click', function(){ datSc(+this.dataset.sc); });
+  }
+  // Ba nut nguong: dat thanh truot, roi danh dau nut nao dang khop
+  function sangTh(){
+    var b = document.querySelectorAll('[data-th]');
+    for (var k=0;k<b.length;k++)
+      b[k].classList.toggle('on', Math.abs(+b[k].dataset.th - S.Th) < 0.26);
+  }
+  var bt = document.querySelectorAll('[data-th]');
+  for (var j=0;j<bt.length;j++){
+    bt[j].addEventListener('click', function(){
+      S.Th = +this.dataset.th;
+      document.getElementById('sTh').value = S.Th;
+      document.getElementById('vTh').textContent = S.Th;
+      sangTh(); lamLai(); veBang();
+    });
+  }
+  function doi(id, khoa, nhan){
+    document.getElementById(id).addEventListener('click', function(){
+      S[khoa] = !S[khoa];
+      this.classList.toggle('on', S[khoa]);
+      if (nhan) this.textContent = nhan[S[khoa] ? 1 : 0];
+      lamLai();
+    });
+  }
+  doi('bPha', 'coPha');
+  doi('bTB',  'coTB');
+  doi('bMem', 'coMem');
+  document.getElementById('bDung').addEventListener('click', function(){
+    S.chay = !S.chay; this.textContent = S.chay ? 'pause' : 'resume';
+    this.classList.toggle('on', !S.chay);
+  });
+  document.getElementById('bDau').addEventListener('click', lamLai);
+
+  function thanh(id, vid, khoa, bien, lam){
+    var s = document.getElementById(id), v = document.getElementById(vid);
+    s.addEventListener('input', function(){
+      S[khoa] = parseFloat(s.value);
+      v.textContent = bien ? bien(S[khoa]) : s.value;
+      if (lam) lam();
+    });
+  }
+  thanh('sTh', 'vTh', 'Th', null, function(){ sangTh(); lamLai(); veBang(); });
+  thanh('sH',  'vH',  'H',  null, function(){ lamLai(); veBang(); });
+  thanh('sPha','vPha','bienPha', null, lamLai);
+  thanh('sTD', 'vTD', 'tocDo', function(v){
+    return ['very slow','very slow','slow','slow','normal','normal','brisk','brisk',
+            'fast','fast','very fast'][v];
+  });
+
+  // keo chiec xe doc duong
+  function toaDo(e){
+    var r = C.getBoundingClientRect();
+    return (e.clientX - r.left) * C.width / r.width;
+  }
+  C.addEventListener('mousedown', function(e){
+    var p = toaDo(e);
+    if (Math.abs(p - px(S.x)) < 90) { S.keo = true; e.preventDefault(); }
+  });
+  window.addEventListener('mousemove', function(e){
+    if (!S.keo) return;
+    var nx = Math.max(X_DAU, Math.min(X_CUOI, xp(toaDo(e))));
+    S.huong = (nx >= S.x) ? 1 : -1;
+    S.x = nx;
+  });
+  window.addEventListener('mouseup', function(){ S.keo = false; });
+  C.addEventListener('touchstart', function(e){
+    var r = C.getBoundingClientRect();
+    var p = (e.touches[0].clientX - r.left) * C.width / r.width;
+    if (Math.abs(p - px(S.x)) < 110){ S.keo = true; e.preventDefault(); }
+  }, {passive:false});
+  C.addEventListener('touchmove', function(e){
+    if (!S.keo) return;
+    var r = C.getBoundingClientRect();
+    var p = (e.touches[0].clientX - r.left) * C.width / r.width;
+    var nx = Math.max(X_DAU, Math.min(X_CUOI, xp(p)));
+    S.huong = (nx >= S.x) ? 1 : -1; S.x = nx;
+    e.preventDefault();
+  }, {passive:false});
+  C.addEventListener('touchend', function(){ S.keo = false; });
+
+  // ---- vong khung hinh -----------------------------------------------
+  var truoc = null;
+  function khung(t){
+    if (truoc === null) truoc = t;
+    var dt = Math.min(60, t - truoc); truoc = t;
+    if (S.chay && !S.keo){
+      S.x += S.huong * (0.000022 + 0.000020 * S.tocDo) * dt;
+      if (S.x >= X_CUOI){ S.x = X_CUOI; S.huong = -1; }
+      if (S.x <= X_DAU){  S.x = X_DAU;  S.huong = 1; }
+    }
+    ve();
+    requestAnimationFrame(khung);
+  }
+
+  // roundRect du phong cho trinh duyet cu
+  if (!CanvasRenderingContext2D.prototype.roundRect){
+    CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+      this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r);
+      this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); return this;
+    };
+  }
+
+  datSc(1);
+  requestAnimationFrame(khung);
+})();
+</script>
+
+<div data-tacgia="1" style="margin:28px 0 0;padding:16px 26px;border-top:1px solid #E4E8EF;background:#F7F9FC;font-family:Calibri,Segoe UI,system-ui,sans-serif;font-size:13.5px;line-height:1.7;color:#5A6272">
+<b style="color:#1A1F36">Dr Mai Tran</b><br>
+Faculty of Information Technology<br>
+University of Engineering and Technology, Vietnam National University<br>
+<a href="mailto:mai.tran@vnu.edu.vn" style="color:#5A6272">mai.tran@vnu.edu.vn</a>
+</div>
+</main>
+</body>
+</html>

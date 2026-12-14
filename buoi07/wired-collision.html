@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INT3303 · Where a wired collision actually happens</title>
+<style>
+:root{--ink:#1A1F36;--acc:#FF6B35;--teal:#2A9D8F;--pur:#6C5CE7;--mag:#D81E5B;
+      --mut:#5A6272;--line:#E4E8EF;--tint:#F2F4F8;--dark:#141B34;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Calibri,Segoe UI,system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--dark);color:#fff;padding:18px 26px}
+header .k{font-size:12px;letter-spacing:2.5px;color:var(--acc);font-weight:700}
+header h1{margin:4px 0 0;font-family:Cambria,Georgia,serif;font-size:27px;font-weight:700}
+header p{margin:5px 0 0;font-size:14px;color:#AEB8CE;max-width:1000px;line-height:1.5}
+main{padding:22px 26px 40px;max-width:1220px;margin:0 auto}
+p.sub{color:var(--mut);font-size:15px;margin:0 0 16px;line-height:1.55}
+p.sub b{color:var(--ink)}
+canvas{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+.buoc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
+.nut{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 15px;
+  font-family:inherit;font-size:13.5px;color:var(--mut);cursor:pointer}
+.nut:hover{border-color:var(--acc);color:var(--ink)}
+.nut.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.nhan{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);
+  font-weight:700;margin:0 6px 0 0}
+.ghi{border-left:3px solid var(--acc);padding:2px 0 2px 14px;margin:14px 0;color:var(--mut);
+  font-size:14.5px;line-height:1.6;min-height:82px}
+.ghi b{color:var(--ink)}
+h2{font-family:Cambria,Georgia,serif;font-size:20px;margin:26px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0 0}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--tint);font-weight:700}
+.nguon{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">INT3303 · SESSION 7 · APPENDIX</div>
+  <h1>Where a wired collision actually happens</h1>
+  <p>On coaxial cable two signals really do meet on one conductor. On twisted pair they never
+     do, because transmit and receive have their own pairs, and yet collisions still exist.
+     On a switch they stop existing altogether. Three topologies, the same two stations, and
+     the same question each time: what exactly is being detected, and where?</p>
+</header>
+<main>
+
+<p class="sub">Pick a topology, then make <b>both stations send at once</b> and watch what the
+stations can actually observe. The point to look for is that the thing called a collision
+moves: first it is <b>a level on a wire</b>, then it is <b>a rule being broken inside a hub</b>,
+and then it is <b>nothing at all</b>.</p>
+
+<div class="buoc">
+  <span class="nhan">topology</span>
+  <button class="nut on" id="t1">coax, one shared conductor</button>
+  <button class="nut" id="t2">twisted pair into a hub</button>
+  <button class="nut" id="t3">twisted pair into a switch</button>
+</div>
+<div class="buoc">
+  <span class="nhan">traffic</span>
+  <button class="nut" id="g1">A sends</button>
+  <button class="nut on" id="g2">both send at once</button>
+  <button class="nut" id="g3">B starts slightly later</button>
+</div>
+<div class="buoc">
+  <span class="nhan">play</span>
+  <button class="nut on" id="bChay">pause</button>
+  <button class="nut" id="bDau">restart</button>
+  <span class="nhan" style="margin-left:14px">speed</span>
+  <button class="nut" id="v1">slow</button>
+  <button class="nut on" id="v2">normal</button>
+  <button class="nut" id="v3">fast</button>
+</div>
+
+<canvas id="c" width="1220" height="500"></canvas>
+<div class="ghi" id="loi"></div>
+
+<h2>The same word, three different things</h2>
+<table>
+<tr><th>Topology</th><th>Do the two signals ever share one conductor?</th>
+    <th>What is detected, and where</th></tr>
+<tr><td><b>Coax</b><br>10BASE5, 10BASE2</td>
+    <td>Yes. Every station taps the same core.</td>
+    <td>The transceiver low-pass filters the cable and watches the <b>average DC level</b>.
+        One sender gives a known range; two senders push it past a threshold.</td></tr>
+<tr><td><b>Hub</b><br>10BASE-T</td>
+    <td>No. Each station has its own transmit pair and its own receive pair.</td>
+    <td>No superposition anywhere. The repeater relays bit by bit with no buffer, so two
+        inputs leave it with no valid choice. It <b>declares</b> a collision and sends a jam,
+        and each station then sees <b>transmit on while receive is active</b>, which in half
+        duplex must never happen. On coax a collision is a physical event; here it is a
+        decision taken inside the hub.</td></tr>
+<tr><td><b>Switch</b><br>full duplex</td>
+    <td>No, and there is no shared medium left either.</td>
+    <td><b>Nothing.</b> The switch buffers instead of repeating, so each link is private and
+        both directions run at once. CSMA/CD is switched off.</td></tr>
+</table>
+
+<p class="nguon"><b>Why jam at all, instead of quietly dropping one frame?</b> Because a
+station that was silently discarded would believe it had succeeded and would never retry.
+The jam is what makes every station see the failure, and makes it last long enough that
+nobody misses it. IEEE 802.3 calls this collision enforcement. One detail this page assumes
+but does not prove: the jam must also reach the ports that are transmitting, because receive
+activity is the only evidence a sending station has. Sources differ on whether the normative
+text says "all ports" or "all other ports", so check Clause 9 before stating it in class.</p>
+
+<h2>Why Ethernet frames have a minimum size</h2>
+<p class="nguon">Collision detection only works if the sender is <b>still transmitting</b> when
+news of the collision gets back to it. A frame shorter than the round trip across the segment
+would be finished and gone before the sender could learn anything. That is the reason for the
+512 bit time slot and the 64 byte minimum Ethernet frame. It is the wired twin of the window
+of vulnerability on slide 14: both come from the fact that a signal takes time to travel.</p>
+
+<p class="nguon">Steenkiste chapter 4 states only that collision detection is possible on a
+wire and impossible in the air, and that the reason is attenuation. The detection mechanisms
+drawn here are from IEEE 802.3 and are outside our textbook.</p>
+
+</main>
+<script>
+(function(){
+var C = document.getElementById('c'), X = C.getContext('2d');
+var W = C.width, H = C.height;
+var INK='#1A1F36', ACC='#FF6B35', TEAL='#2A9D8F', MAG='#D81E5B',
+    MUT='#5A6272', LINE='#E4E8EF', TINT='#F2F4F8', PUR='#6C5CE7';
+
+var S = { top:'coax', luu:'both', chay:true, toc:1, t:0 };
+// CSMA/CD chi chay duoc khi ben gui VAN CON dang phat luc tin va cham quay
+// ve toi no. Nghia la do dai khung phai lon hon mot vong khu hoi tren doan
+// cap. Day chinh la ly do Ethernet co khung toi thieu 64 byte. Bo so duoi
+// day phai thoa dieu kien do, va co assert ben duoi giu no.
+var T_KHUNG = 3.6;          // do dai mot khung, don vi thoi gian
+var V = 480;                // toc do lan truyen tren truc hoanh, px moi don vi
+var XA = 300, XB = 940;     // vi tri hai tram tren bus
+var BUS_Y = 170;
+var TRE = (XB - XA) / V;    // tre lan truyen mot chieu giua hai tram
+if (T_KHUNG <= 2 * TRE)
+  throw new Error('khung ngan hon vong khu hoi, CSMA/CD khong the dò duoc');
+
+function batDau(){ return S.luu === 'both' ? [0, 0]
+                 : S.luu === 'A' ? [0, null] : [0, 0.9]; }
+
+// ---- coax: vung ma mot lan phat dang phu tren bus -----------------------
+function dai(x0, tBat, t){
+  if (tBat === null || t < tBat) return null;
+  var ngoai = V * (t - tBat);
+  var trong = (t > tBat + T_KHUNG) ? V * (t - tBat - T_KHUNG) : 0;
+  return [x0 - ngoai, x0 - trong, x0 + trong, x0 + ngoai];
+}
+function phu(d, x){
+  if (!d) return false;
+  return (x >= d[0] && x <= d[1]) || (x >= d[2] && x <= d[3]);
+}
+// muc tin hieu tai mot diem = so lan phat dang phu diem do
+function muc(t, x){
+  var b = batDau(), n = 0;
+  if (phu(dai(XA, b[0], t), x)) n++;
+  if (phu(dai(XB, b[1], t), x)) n++;
+  return n;
+}
+
+function hop(x, y, w, h, vien, nen){
+  X.beginPath(); X.rect(x, y, w, h);
+  if (nen){ X.fillStyle = nen; X.fill(); }
+  X.strokeStyle = vien; X.lineWidth = 2; X.stroke();
+}
+function chu(s, x, y, co, mau, canh, dam){
+  X.font = (dam?'700 ':'') + (co||14) + 'px Calibri, sans-serif';
+  X.fillStyle = mau || INK; X.textAlign = canh || 'left'; X.textBaseline = 'middle';
+  X.fillText(s, x, y);
+}
+function toe(x, y, r){
+  X.beginPath();
+  for (var i = 0; i < 16; i++){
+    var rr = (i % 2 ? r * 0.45 : r), a = Math.PI * i / 8 - Math.PI / 2;
+    X[i ? 'lineTo' : 'moveTo'](x + rr * Math.cos(a), y + rr * Math.sin(a));
+  }
+  X.closePath(); X.fillStyle = MAG; X.fill();
+}
+
+// ========================= COAX =========================
+function veCoax(t){
+  var b = batDau();
+  chu('ONE SHARED CONDUCTOR', 40, 40, 17, INK, 'left', true);
+  chu('both signals really do travel on the same copper', 40, 64, 14, MUT);
+
+  // bus
+  X.strokeStyle = INK; X.lineWidth = 6; X.lineCap = 'round';
+  X.beginPath(); X.moveTo(90, BUS_Y); X.lineTo(1130, BUS_Y); X.stroke();
+  X.lineWidth = 2;
+
+  // cac vung dang phu
+  [[XA, b[0], TEAL], [XB, b[1], PUR]].forEach(function(p){
+    var d = dai(p[0], p[1], t); if (!d) return;
+    X.globalAlpha = 0.55; X.strokeStyle = p[2]; X.lineWidth = 12;
+    [[d[0], d[1]], [d[2], d[3]]].forEach(function(seg){
+      var a = Math.max(90, seg[0]), z = Math.min(1130, seg[1]);
+      if (z > a){ X.beginPath(); X.moveTo(a, BUS_Y); X.lineTo(z, BUS_Y); X.stroke(); }
+    });
+    X.globalAlpha = 1; X.lineWidth = 2;
+  });
+
+  var vaCham = false;
+  [[XA, b[0], TEAL, 'A'], [XB, b[1], PUR, 'B']].forEach(function(p){
+    var x = p[0], m = muc(t, x), dangPhat = p[1] !== null && t >= p[1] && t <= p[1] + T_KHUNG;
+    // nhanh noi xuong tram
+    X.strokeStyle = INK; X.beginPath(); X.moveTo(x, BUS_Y); X.lineTo(x, 250); X.stroke();
+    hop(x - 72, 250, 144, 64, dangPhat ? p[2] : MUT, '#fff');
+    chu('station ' + p[3], x, 272, 15, INK, 'center', true);
+    chu(dangPhat ? 'transmitting' : 'idle', x, 296, 13, dangPhat ? p[2] : MUT, 'center');
+
+    // dong ho muc DC
+    var my = 360, mw = 220, mx = x - mw / 2;
+    chu('average DC level on the cable', x, my - 16, 13, MUT, 'center');
+    hop(mx, my, mw, 34, LINE, TINT);
+    X.fillStyle = m >= 2 ? MAG : (m === 1 ? p[2] : '#fff');
+    if (m > 0) X.fillRect(mx + 2, my + 2, (mw - 4) * (m >= 2 ? 1 : 0.5), 30);
+    // nguong
+    X.strokeStyle = MAG; X.setLineDash([5, 4]);
+    X.beginPath(); X.moveTo(mx + mw * 0.72, my - 6); X.lineTo(mx + mw * 0.72, my + 40);
+    X.stroke(); X.setLineDash([]);
+    chu('threshold', mx + mw * 0.72 + 6, my + 50, 12, MAG);
+    chu(m >= 2 ? 'two senders' : (m === 1 ? 'one sender' : 'quiet'),
+        mx + 8, my + 17, 13, m >= 2 ? '#fff' : INK, 'left', true);
+
+    if (dangPhat && m >= 2){
+      vaCham = true;
+      toe(x, 215, 20);
+      chu('COLLISION DETECTED', x, 332, 14, MAG, 'center', true);
+    }
+  });
+
+  chu('the level is a sum, not a comparison: the transceiver never separates the two signals',
+      W / 2, 466, 14, MUT, 'center');
+  return vaCham;
+}
+
+// ========================= HUB and SWITCH =========================
+var HX = 530, HW = 160, HY = 150, HH = 150;
+function veSao(t, laHub){
+  var b = batDau();
+  chu(laHub ? 'A HUB REPEATS, SO THE COLLISION HAPPENS INSIDE IT'
+            : 'A SWITCH BUFFERS, SO THERE IS NO COLLISION AT ALL',
+      40, 40, 17, INK, 'left', true);
+  chu(laHub ? 'each link is private, but the hub rebuilds one shared medium'
+            : 'each link is private and stays private, in both directions at once',
+      40, 64, 14, MUT);
+
+  // hop trung tam
+  hop(HX, HY, HW, HH, laHub ? ACC : TEAL, '#fff');
+  chu(laHub ? 'HUB' : 'SWITCH', HX + HW / 2, HY + 26, 17, laHub ? ACC : TEAL, 'center', true);
+  chu(laHub ? 'repeater' : 'buffers + forwards', HX + HW / 2, HY + 50, 13, MUT, 'center');
+
+  var tram = [{x:150, ten:'A', mau:TEAL, bat:b[0], huong:1},
+              {x:950, ten:'B', mau:PUR, bat:b[1], huong:-1}];
+  var yTX = HY + 38, yRX = HY + 104;
+  var vaCham = false, denHub = [];
+
+  tram.forEach(function(s){
+    var phat = s.bat !== null && t >= s.bat && t <= s.bat + T_KHUNG;
+    hop(s.x - 60, HY + 36, 120, 80, phat ? s.mau : MUT, '#fff');
+    chu('station ' + s.ten, s.x, HY + 60, 15, INK, 'center', true);
+    chu(phat ? 'transmitting' : 'idle', s.x, HY + 84, 13, phat ? s.mau : MUT, 'center');
+
+    var xCanh = s.x + s.huong * 60, xHub = s.huong > 0 ? HX : HX + HW;
+    // hai doi day
+    [[yTX, 'TX'], [yRX, 'RX']].forEach(function(p){
+      X.strokeStyle = LINE; X.lineWidth = 3;
+      X.beginPath(); X.moveTo(xCanh, p[0]); X.lineTo(xHub, p[0]); X.stroke();
+      chu(p[1], xCanh + s.huong * 14, p[0] - 14, 12, MUT, s.huong > 0 ? 'left' : 'right');
+    });
+    X.lineWidth = 2;
+
+    // goi tren doi TX, chay tu tram vao hub
+    if (s.bat !== null){
+      var u = (t - s.bat) / 1.1;               // 1.1 don vi de di het doan day
+      if (u >= 0 && u <= 1 + T_KHUNG / 1.1){
+        var dai1 = Math.min(1, T_KHUNG / 1.1);
+        var a = Math.max(0, u - dai1), z = Math.min(1, u);
+        if (z > a){
+          var x1 = xCanh + (xHub - xCanh) * a, x2 = xCanh + (xHub - xCanh) * z;
+          X.fillStyle = s.mau; X.globalAlpha = 0.85;
+          X.fillRect(Math.min(x1, x2), yTX - 9, Math.abs(x2 - x1), 18);
+          X.globalAlpha = 1;
+        }
+        if (u >= 1) denHub.push(s);
+      }
+    }
+  });
+
+  if (laHub){
+    if (denHub.length >= 2){
+      vaCham = true;
+      toe(HX + HW / 2, HY + HH / 2 + 18, 24);
+      chu('two inputs at once', HX + HW / 2, HY + HH + 24, 14, MAG, 'center', true);
+      chu('one output stream per port, so there is no valid choice',
+          HX + HW / 2, HY + HH + 44, 13, MUT, 'center');
+      chu('the hub does not merge them, it declares a collision and jams',
+          HX + HW / 2, HY + HH + 62, 13, MAG, 'center', true);
+      // jam ra moi cong
+      tram.forEach(function(s){
+        var xCanh = s.x + s.huong * 60, xHub = s.huong > 0 ? HX : HX + HW;
+        X.fillStyle = MAG; X.globalAlpha = 0.85;
+        X.fillRect(Math.min(xCanh, xHub), yRX - 9, Math.abs(xHub - xCanh), 18);
+        X.globalAlpha = 1;
+        chu('JAM', (xCanh + xHub) / 2, yRX, 12, '#fff', 'center', true);
+        chu('transmit on AND receive active', s.x, HY + 150, 13, MAG, 'center', true);
+        chu('in half duplex that cannot happen', s.x, HY + 170, 12, MUT, 'center');
+      });
+    } else if (denHub.length === 1){
+      var s = denHub[0], o = s.huong > 0 ? tram[1] : tram[0];
+      var xCanh = o.x + o.huong * 60, xHub = o.huong > 0 ? HX : HX + HW;
+      X.fillStyle = s.mau; X.globalAlpha = 0.7;
+      X.fillRect(Math.min(xCanh, xHub), yRX - 9, Math.abs(xHub - xCanh), 18);
+      X.globalAlpha = 1;
+      chu('repeated out of every other port', HX + HW / 2, HY + HH + 24, 13, MUT, 'center');
+    }
+  } else {
+    // switch: dem roi chuyen tiep, khong va cham
+    if (denHub.length){
+      denHub.forEach(function(s, i){
+        X.fillStyle = s.mau; X.globalAlpha = 0.5;
+        X.fillRect(HX + 18, HY + 74 + i * 24, HW - 36, 18);
+        X.globalAlpha = 1;
+      });
+      chu('queued, then forwarded', HX + HW / 2, HY + HH + 24, 13, TEAL, 'center', true);
+      tram.forEach(function(s){
+        var o = s.huong > 0 ? tram[1] : tram[0];
+        var xCanh = o.x + o.huong * 60, xHub = o.huong > 0 ? HX : HX + HW;
+        X.fillStyle = s.mau; X.globalAlpha = 0.55;
+        X.fillRect(Math.min(xCanh, xHub), yRX - 9, Math.abs(xHub - xCanh), 18);
+        X.globalAlpha = 1;
+      });
+      if (denHub.length >= 2)
+        tram.forEach(function(s){
+          chu('sending and receiving together', s.x, HY + 150, 13, TEAL, 'center', true);
+          chu('full duplex, no collision domain', s.x, HY + 170, 12, MUT, 'center');
+        });
+    }
+  }
+
+  chu(laHub ? 'the topology is a star, but the collision domain is still shared'
+            : 'private link in each direction, so the collision domain is gone',
+      W / 2, 466, 14, MUT, 'center');
+  return vaCham;
+}
+
+// ========================= vong lap =========================
+var LOI = document.getElementById('loi');
+function ve(){
+  X.clearRect(0, 0, W, H);
+  var va = S.top === 'coax' ? veCoax(S.t) : veSao(S.t, S.top === 'hub');
+  loi(va);
+}
+function loi(va){
+  var s;
+  if (S.top === 'coax'){
+    s = '<b>Coax.</b> Both stations tap the same conductor, so the two transmissions really '
+      + 'do add together on the copper. Each transceiver low-pass filters the cable and '
+      + 'watches the average DC level. One sender keeps it inside a known range; '
+      + (va ? '<b>two senders push it past the threshold, and that is the collision.</b> '
+           + 'Notice the station never separates the two signals: it only sees that the '
+           + 'total is more than one sender could produce.'
+            : 'right now it is below the threshold.');
+  } else if (S.top === 'hub'){
+    s = '<b>Hub.</b> Transmit and receive have their own pairs, so on the cable the two '
+      + 'signals never meet. The hub is a repeater: whatever arrives on one port goes out '
+      + 'of all the others. '
+      + (va ? '<b>It does not superimpose the two and push the mess out.</b> A repeater '
+           + 'relays bit by bit with no buffer and has one output stream per port, so with '
+           + 'two inputs there is no valid choice to make. The standard says: do not choose, '
+           + 'declare a collision and send a jam. On coax a collision is a physical event '
+           + 'that happens whether or not anyone measures it. Here it is <b>a decision taken '
+           + 'inside the hub</b>. Each station then sees transmit on while receive is active, '
+           + 'which in half duplex cannot happen.'
+            : 'The star is only a topology; the collision domain is still one shared medium.');
+  } else {
+    s = '<b>Switch.</b> Same two pairs per station, but the switch buffers instead of '
+      + 'repeating, so each link belongs to exactly two endpoints. '
+      + (va ? '' : '')
+      + 'Both stations can transmit at the same time and receive at the same time, because '
+      + 'the pairs are separate and nothing is shared. <b>There is no collision domain left, '
+      + 'so CSMA/CD is switched off entirely.</b> This is what ordinary Ethernet has been '
+      + 'since the late nineties, and it is the escape route WiFi does not have.';
+  }
+  LOI.innerHTML = s;
+}
+var truoc = 0;
+function khung(ts){
+  if (!truoc) truoc = ts;
+  var dt = Math.min(0.05, (ts - truoc) / 1000); truoc = ts;
+  if (S.chay){
+    S.t += dt * S.toc * 0.9;
+    if (S.t > 6.5) S.t = 0;
+  }
+  ve();
+  requestAnimationFrame(khung);
+}
+
+function nhom(ids, f){
+  ids.forEach(function(id){
+    document.getElementById(id).onclick = function(){
+      ids.forEach(function(j){ document.getElementById(j).classList.remove('on'); });
+      this.classList.add('on'); f(id); S.t = 0;
+    };
+  });
+}
+nhom(['t1','t2','t3'], function(id){
+  S.top = id === 't1' ? 'coax' : id === 't2' ? 'hub' : 'switch'; });
+nhom(['g1','g2','g3'], function(id){
+  S.luu = id === 'g1' ? 'A' : id === 'g2' ? 'both' : 'late'; });
+nhom(['v1','v2','v3'], function(id){
+  S.toc = id === 'v1' ? 0.4 : id === 'v2' ? 1 : 2; });
+document.getElementById('bChay').onclick = function(){
+  S.chay = !S.chay; this.textContent = S.chay ? 'pause' : 'play';
+  this.classList.toggle('on', S.chay);
+};
+document.getElementById('bDau').onclick = function(){ S.t = 0; };
+
+// mach kiem de soat logic ma khong can mo trinh duyet
+if (typeof window !== 'undefined')
+  window.__kiem = { S:S, muc:muc, dai:dai, phu:phu, batDau:batDau,
+                    XA:XA, XB:XB, V:V, T_KHUNG:T_KHUNG };
+
+requestAnimationFrame(khung);
+})();
+</script>
+</body>
+</html>

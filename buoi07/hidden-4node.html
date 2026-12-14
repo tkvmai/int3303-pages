@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INT3303 · Four nodes, one hidden terminal</title>
+<style>
+:root{--ink:#1A1F36;--acc:#FF6B35;--teal:#2A9D8F;--pur:#6C5CE7;--mag:#D81E5B;
+      --mut:#5A6272;--line:#E4E8EF;--tint:#F2F4F8;--dark:#141B34;--ok:#2A9D8F;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Calibri,Segoe UI,system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--dark);color:#fff;padding:18px 26px}
+header .k{font-size:12px;letter-spacing:2.5px;color:var(--acc);font-weight:700}
+header h1{margin:4px 0 0;font-family:Cambria,Georgia,serif;font-size:27px;font-weight:700}
+header p{margin:5px 0 0;font-size:14px;color:#AEB8CE;max-width:1020px;line-height:1.5}
+main{padding:22px 26px 40px;max-width:1260px;margin:0 auto}
+p.sub{color:var(--mut);font-size:15px;margin:0 0 16px;line-height:1.55}
+p.sub b{color:var(--ink)}
+canvas{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;
+  background:#fff;touch-action:none}
+#cv{cursor:grab}
+#cv.keo{cursor:grabbing}
+.buoc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
+.nut{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 15px;
+  font-family:inherit;font-size:13.5px;color:var(--mut);cursor:pointer}
+.nut:hover{border-color:var(--acc);color:var(--ink)}
+.nut.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.nut.to{padding:9px 22px;font-size:15px}
+.nhan{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);
+  font-weight:700;margin:0 6px 0 0}
+input[type=range]{width:150px;accent-color:var(--acc);vertical-align:middle}
+.so{font-size:13.5px;color:var(--mut);min-width:118px;display:inline-block}
+.doi{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:16px 0 0}
+@media(max-width:900px){.doi{grid-template-columns:1fr}}
+.the{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.the h3{margin:0 0 10px;font-size:13px;letter-spacing:1.3px;text-transform:uppercase;
+  color:var(--mut)}
+ul.dk{list-style:none;margin:0;padding:0;font-size:14.5px;line-height:1.95}
+ul.dk li{display:flex;gap:9px;align-items:baseline}
+ul.dk .d{font-weight:700;width:16px;flex:none}
+ul.dk li.y .d{color:var(--ok)} ul.dk li.n .d{color:var(--mag)} ul.dk li.n{color:var(--mag)}
+.ket{margin:12px 0 0;padding:10px 12px;border-radius:8px;font-size:14.5px;font-weight:700}
+.ket.y{background:#E8F5F3;color:#1F6F66}
+.ket.n{background:#FDE8EF;color:#9E1440}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:0}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:center}
+th{background:var(--tint);font-weight:700}
+td.t{color:var(--ok);font-weight:700} td.f{color:var(--mut)}
+th.r{text-align:left;background:var(--tint)}
+h2{font-family:Cambria,Georgia,serif;font-size:20px;margin:26px 0 8px}
+.ghi{border-left:3px solid var(--acc);padding:2px 0 2px 14px;margin:14px 0;color:var(--mut);
+  font-size:14.5px;line-height:1.6}
+.ghi b{color:var(--ink)}
+.nguon{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+#log{font-family:Consolas,monospace;font-size:13px;line-height:1.75;color:var(--mut);
+  max-height:188px;overflow:auto;margin:0}
+#log b{color:var(--ink)} #log .r{color:var(--mag);font-weight:700}
+#log .g{color:var(--ok);font-weight:700}
+#log div.cur{background:#FFF3EC}
+.kq{display:flex;gap:20px;flex-wrap:wrap;font-size:14.5px;margin:10px 0 0}
+.kq span b{font-size:17px}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">INT3303 · SESSION 7 · SIMULATION</div>
+  <h1>Four nodes, one hidden terminal</h1>
+  <p>The general case of Fig. 4.5b, played out in full. Every interval below is computed by a
+     small DCF state machine running at a quarter of a microsecond per step, using the
+     802.11a/g constants from the lecture: SIFS 16 µs, slot 9 µs, DIFS 34 µs. Nothing here is
+     a hand-drawn script, so changing a parameter really does change what happens.</p>
+</header>
+<main>
+
+<p class="sub">Press play and watch one complete exchange, with <b>every mechanism from the
+lecture taking part</b>: the DIFS that must pass before anyone may start counting, the random
+backoff counted in slots of 9 µs, the RTS and CTS that clear both ends of the link, the NAV
+that C loads from a frame it was never sent, the SIFS that keeps every reply ahead of any
+contender, and the ACK that is the sender's only evidence that anything arrived. C never
+hears A at any point, and still ends up deferring correctly.</p>
+
+<div class="buoc">
+  <span class="nhan">traffic</span>
+  <button class="nut on" data-k="an">A sends to B &middot; hidden terminal</button>
+  <button class="nut" data-k="lo">B sends to A &middot; exposed terminal</button>
+</div>
+<div class="buoc">
+  <span class="nhan">first backoff draw</span>
+  <span class="so" id="lbA"></span><input type="range" id="sA" min="0" max="15" step="1" value="3">
+  <span class="so" id="lbC"></span><input type="range" id="sC" min="0" max="15" step="1" value="12">
+</div>
+<div class="buoc">
+  <span class="nhan">payload</span>
+  <button class="nut on" data-p="256">256 B, so the gaps stay visible</button>
+  <button class="nut" data-p="1500">1500 B, the real proportion</button>
+  <span class="nhan" style="margin-left:14px">range</span>
+  <input type="range" id="sR" min="140" max="430" step="5" value="245">
+  <span class="so" id="vR" style="min-width:60px"></span>
+  <button class="nut" id="reset">reset layout</button>
+</div>
+
+<canvas id="cv" width="2400" height="840"></canvas>
+
+<div class="buoc" style="margin:12px 0 10px">
+  <button class="nut to on" id="play">&#9654;&nbsp; play</button>
+  <button class="nut to" id="step">step one event</button>
+  <button class="nut to" id="rew">restart</button>
+  <span class="nhan" style="margin-left:14px">speed</span>
+  <input type="range" id="sV" min="1" max="60" step="1" value="14">
+  <span class="so" id="vT" style="min-width:190px"></span>
+</div>
+
+<canvas id="tl" width="2400" height="700"></canvas>
+
+<div class="kq" id="kq"></div>
+
+<div class="doi">
+  <div class="the">
+    <h3>What happened, in order</h3>
+    <div id="log"></div>
+  </div>
+  <div class="the">
+    <h3>The four conditions</h3>
+    <ul class="dk" id="dk"></ul>
+    <div class="ket" id="ket"></div>
+    <h3 style="margin-top:16px">Who can hear whom</h3>
+    <table id="bang"></table>
+  </div>
+</div>
+
+<div class="ghi">
+  <b>Three things to try.</b> First, drag C's slider down to <b>5 slots or fewer</b>: C now
+  starts its own RTS before B's CTS has gone out, the two RTS frames collide at B, and both
+  stations back off. Nothing was lost but 27 µs, and that is the whole argument for sending a
+  short frame first. Second, drag C to the left until its circle covers A: the NAV becomes
+  redundant, because plain carrier sense is enough once the two senders can hear each other.
+  Third, switch to <b>B sends to A</b>: the same mechanism now makes the exposed terminal
+  worse, because C defers for the entire reserved period instead of only while B is actually
+  on the air.
+  <br><br><b>Why the NAV is doing the work here.</b> Run the same scene without RTS and CTS
+  and the two data frames collide for <b>166 of the 256 possible pairs of backoff draws</b>:
+  the two draws have to differ by more than a whole frame length to miss each other. Two
+  stations that cannot hear each other gain almost nothing from drawing different numbers,
+  which is why the answer had to come from somewhere other than backoff.
+</div>
+
+<h2>Reading the timeline</h2>
+<table style="font-size:14px">
+<tr><th class="r">DIFS</th><td style="text-align:left">A continuous idle gap of 34 µs that
+  must pass before a station may start counting. If the medium goes busy, it starts
+  again.</td></tr>
+<tr><th class="r">backoff</th><td style="text-align:left">One tick per 9 µs slot. The number
+  drawn is shown counting down. A busy medium freezes it; it does not restart.</td></tr>
+<tr><th class="r">SIFS</th><td style="text-align:left">The 16 µs gap a receiver waits
+  before replying. It is shorter than any DIFS, so the reply is already on the air before
+  any contender is allowed to start, and nothing can get between a frame and its ACK.</td></tr>
+<tr><th class="r">frozen</th><td style="text-align:left">The node had started counting
+  and the medium went busy, so the counter stopped where it was. It does not restart: the
+  slots already served still count.</td></tr>
+<tr><th class="r">NAV</th><td style="text-align:left">A countdown loaded from the Duration
+  field of a frame the node decoded. While it is above zero the node treats the medium as
+  busy even if its radio hears nothing.</td></tr>
+<tr><th class="r">red hatching</th><td style="text-align:left">Two signals overlapping at
+  that node's antenna. Whatever was being received there is lost.</td></tr>
+</table>
+
+<p class="nguon">INT3303 Wireless Networking · Steenkiste ch. 4, Fig. 4.5b, §4.3.3 and
+  §4.3.4. Timing constants IEEE 802.11-2020, OFDM PHY. Propagation delay is under a
+  microsecond at these distances and is not drawn.</p>
+
+<script>
+(function(){
+// =====================================================================
+// 1. HANG SO THOI GIAN, dung bo cua bai giang, don vi micro giay
+// =====================================================================
+var SIFS = 16, SLOT = 9, PRE = 20;
+var DIFS = SIFS + 2 * SLOT;
+var CWMIN = 15, CWMAX = 1023;
+function tx(byte, mbps){ return PRE + byte * 8 / mbps; }
+var T_ACK = tx(14, 24), T_RTS = tx(20, 24), T_CTS = tx(14, 24);
+if (DIFS !== 34) throw new Error('DIFS phai bang 34 us');
+
+// =====================================================================
+// 2. HINH HOC: bon nut, keo tha duoc
+// =====================================================================
+var KHOANG = 210, Y0 = 212;
+var GOC = [
+  {t:'A', x:285, y:Y0, vai:'client', mau:'#FF6B35', tram:false},
+  {t:'B', x:495, y:Y0, vai:'AP',     mau:'#FF6B35', tram:true},
+  {t:'C', x:705, y:Y0, vai:'client', mau:'#2A9D8F', tram:false},
+  {t:'D', x:915, y:Y0, vai:'AP',     mau:'#2A9D8F', tram:true}
+];
+var N = GOC.map(function(n){ return Object.assign({}, n); });
+var R = 245;
+if (!(KHOANG <= R && R < 2 * KHOANG))
+  throw new Error('bo so goc khong dung kich ban hidden terminal');
+
+function nut(t){ for (var i=0;i<N.length;i++) if (N[i].t===t) return N[i]; }
+function kc(p, q){ return Math.hypot(p.x - q.x, p.y - q.y); }
+function nghe(a, b){ return kc(nut(a), nut(b)) <= R; }
+var TEN = ['A','B','C','D'];
+
+// =====================================================================
+// 3. HAI KICH BAN
+// =====================================================================
+// RTS/CTS luon bat: Mai chot 2026-12-02 chi mo phong mot dong chay day du,
+// co mat moi co che da hoc. May mo phong van giu duong khong RTS de cong
+// kiem con do duoc phan va cham, nhung giao dien khong con nut do.
+var KB = 'an', RTS_ON = true, TAI = 256, boA = 3, boC = 12;
+var BO = {
+  an: {gui:'A', toi:'B',
+    ket:['All four hold: this is a hidden terminal. A loses its frame and never learns why.',
+         'Not a hidden terminal any more. At least one condition has been broken.'],
+    dk:[{m:'A can reach B, so A has someone to send to',       f:function(){ return nghe('A','B'); }},
+        {m:'C can reach D, so C has someone to send to',       f:function(){ return nghe('C','D'); }},
+        {m:'C can reach B, so C lands on top of A at B',       f:function(){ return nghe('C','B'); }},
+        {m:'A and C cannot hear each other, so sensing fails', f:function(){ return !nghe('A','C'); }}]},
+  lo: {gui:'B', toi:'A',
+    ket:['All four hold: this is an exposed terminal. Both frames would have arrived, and carrier sense stopped one of them.',
+         'Not an exposed terminal any more. At least one condition has been broken.'],
+    dk:[{m:'B can reach A, so B has someone to send to',      f:function(){ return nghe('B','A'); }},
+        {m:'C can reach D, so C has someone to send to',      f:function(){ return nghe('C','D'); }},
+        {m:'C can hear B, so carrier sense makes C hold off', f:function(){ return nghe('C','B'); }},
+        {m:'But C cannot reach A and B cannot reach D, so neither frame would have been hurt',
+         f:function(){ return !nghe('C','A') && !nghe('B','D'); }}]}
+};
+function DKnay(){ return BO[KB].dk; }
+function dung(){ return DKnay().every(function(d){ return d.f(); }); }
+
+// =====================================================================
+// 4. MAY TRANG THAI DCF
+//    Chay theo buoc deu, khong kich ban san. Moi khoang tren timeline
+//    deu la ket qua tinh ra, nen doi tham so la ket qua doi theo.
+// =====================================================================
+var DT = 0.25, T_TOI_DA = 2600;
+
+function moPhong(){
+  var T_DATA = tx(TAI + 34, 54);
+  var b = BO[KB];
+  var guiVien = [
+    {tu:b.gui, toi:b.toi, bo:boA, cw:CWMIN, lan:1},
+    {tu:'C',   toi:'D',   bo:boC, cw:CWMIN, lan:1}
+  ];
+  // Hai tram phat phai khac nhau, neu khong kich ban vo nghia
+  if (guiVien[0].tu === guiVien[1].tu) throw new Error('hai tram phat trung nhau');
+
+  var S = {};                       // trang thai tung nut
+  TEN.forEach(function(t){
+    S[t] = {t:t, nav:0, phat:null, pha:'RANH', conDIFS:DIFS, tichSlot:0,
+            bo:0, cw:CWMIN, toi:null, cho:null, lan:0, xong:false, hong:0};
+  });
+  guiVien.forEach(function(g){
+    var s = S[g.tu];
+    s.pha = 'DIFS'; s.conDIFS = DIFS; s.bo = g.bo; s.cw = g.cw;
+    s.toi = g.toi; s.lan = 1; s.keHoach = RTS_ON ? 'RTS' : 'DATA';
+  });
+
+  var khung = [], viec = [], su = [], treo = [];   // treo: su kien hen gio
+  var t = 0, id = 0;
+
+  function dai(loai){
+    return loai === 'DATA' ? T_DATA : loai === 'ACK' ? T_ACK
+         : loai === 'RTS' ? T_RTS : T_CTS;
+  }
+  // Truong Duration: thoi gian con lai cua ca cuoc trao doi sau khung nay
+  function thoiLuong(loai){
+    if (loai === 'DATA') return SIFS + T_ACK;
+    if (loai === 'RTS')  return SIFS + T_CTS + SIFS + T_DATA + SIFS + T_ACK;
+    if (loai === 'CTS')  return SIFS + T_DATA + SIFS + T_ACK;
+    return 0;
+  }
+  // tBatDau cho phep neo khung vao thoi diem THAT thay vi thoi diem da
+  // lam tron theo buoc DT. Khong co no thi moi chang SIFS lech toi 0,25 us
+  // va timeline khong con dung so.
+  function batDauPhat(s, loai, toi, tBatDau){
+    var b0 = (tBatDau === undefined) ? t : tBatDau;
+    var f = {id:id++, nut:s.t, loai:loai, toi:toi, t0:b0, t1:b0 + dai(loai),
+             hong:false, sach:{}};
+    TEN.forEach(function(o){ if (o !== s.t && nghe(s.t, o)) f.sach[o] = true; });
+    s.phat = f; khung.push(f);
+    viec.push({nut:s.t, loai:'TX', ten:loai, t0:f.t0, t1:f.t1, f:f});
+    su.push({t:f.t0, s:s.t + ' starts ' + loai + ' to ' + toi, loai:'tx'});
+  }
+  // SIFS duoc tinh dung nhung truoc day khong ghi ra ban ve, nen tren
+  // timeline no chi la mot khoang trong. Mai bat 2026-12-02.
+  function ghiSIFS(ten, t0){
+    viec.push({nut:ten, loai:'SIFS', t0:t0, t1:t0 + SIFS});
+  }
+  function dangPhat(){
+    return TEN.filter(function(o){ return S[o].phat; });
+  }
+  function nguonTaiNut(o){
+    return dangPhat().filter(function(p){ return p !== o && nghe(p, o); });
+  }
+
+  while (t < T_TOI_DA) {
+    // --- 4a. ghi nhan va cham: nut nao dang nghe tu hai nguon tro len ---
+    TEN.forEach(function(o){
+      var ng = nguonTaiNut(o);
+      if (ng.length > 1) {
+        ng.forEach(function(p){
+          var f = S[p].phat;
+          if (f && f.sach[o]) f.sach[o] = false;
+          if (f && f.toi === o && !f.hong) {
+            f.hong = true;
+            su.push({t:t, s:'collision at ' + o + ', ' + p + ' frame is lost there',
+                     loai:'hong'});
+          }
+        });
+        // Ghi moi buoc mot, buoc gop o cuoi se noi chung lai thanh mot
+        // dai. Ban truoc chan ghi lap nen dai va cham chi con mot gach.
+        viec.push({nut:o, loai:'HONG', t0:t, t1:t + DT});
+      }
+    });
+
+    // --- 4b. ket thuc khung ---
+    TEN.forEach(function(o){
+      var s = S[o], f = s.phat;
+      if (!f || t < f.t1 - 1e-9) return;
+      s.phat = null;
+      TEN.forEach(function(x){
+        if (!f.sach[x]) return;
+        if (x === f.toi) {
+          // nguoi nhan giai ma duoc khung gui cho minh
+          if (f.loai === 'RTS') {
+            ghiSIFS(x, f.t1);
+            treo.push({t:f.t1 + SIFS,
+                       lam:function(tt){ batDauPhat(S[x], 'CTS', f.nut, tt); }});
+          }
+          if (f.loai === 'DATA') {
+            ghiSIFS(x, f.t1);
+            treo.push({t:f.t1 + SIFS,
+                       lam:function(tt){ batDauPhat(S[x], 'ACK', f.nut, tt); }});
+          }
+          if (f.loai === 'CTS') {
+            // Phai go trang thai cho, neu khong dong ho CHO_CTS van keu va
+            // may phat tuong la hong roi dem lai tu dau. Loi nay lo ra khi
+            // ve ban ASCII cua lich trinh ngay 2026-12-02.
+            S[x].pha = 'CHO_TX'; S[x].hanCho = Infinity;
+            ghiSIFS(x, f.t1);
+            treo.push({t:f.t1 + SIFS,
+                       lam:function(tt){ batDauPhat(S[x], 'DATA', f.nut, tt); }});
+          }
+          if (f.loai === 'ACK') {
+            S[x].xong = true; S[x].pha = 'XONG';
+            su.push({t:t, s:x + ' has its ACK, the frame is through', loai:'ok'});
+          }
+        } else {
+          // nut ngoai cuoc: nap NAV tu truong Duration
+          var d = thoiLuong(f.loai);
+          if (d > 0 && f.t1 + d > S[x].nav) {
+            S[x].nav = f.t1 + d;
+            viec.push({nut:x, loai:'NAV', t0:f.t1, t1:f.t1 + d});
+            su.push({t:f.t1, s:x + ' decodes the ' + f.loai + ' and sets its NAV for '
+                        + Math.round(d) + ' us', loai:'nav'});
+          }
+        }
+      });
+      if (f.toi && !f.sach[f.toi]) {
+        su.push({t:t, s:f.loai + ' from ' + f.nut + ' never reached ' + f.toi,
+                 loai:'hong'});
+      }
+      // nguoi gui doi ACK hoac CTS
+      if (f.loai === 'DATA' && s.toi) { s.pha = 'CHO_ACK'; s.hanCho = f.t1 + SIFS + T_ACK + SLOT; }
+      if (f.loai === 'RTS') { s.pha = 'CHO_CTS'; s.hanCho = f.t1 + SIFS + T_CTS + SLOT; }
+    });
+
+    // --- 4c. su kien hen gio ---
+    for (var i = treo.length - 1; i >= 0; i--) {
+      if (t >= treo[i].t - 1e-9) { var tt = treo[i].t; treo[i].lam(tt); treo.splice(i, 1); }
+    }
+
+    // --- 4d. qua han cho tra loi ---
+    TEN.forEach(function(o){
+      var s = S[o];
+      if ((s.pha === 'CHO_ACK' || s.pha === 'CHO_CTS') && t >= s.hanCho) {
+        s.hong++; s.cw = Math.min(2 * (s.cw + 1) - 1, CWMAX);
+        s.bo = Math.min(s.hong * 4 + 2, s.cw);   // rut so moi, deu va lap lai duoc
+        s.lan++; s.pha = 'DIFS'; s.conDIFS = DIFS; s.tichSlot = 0;
+        s.keHoach = RTS_ON ? 'RTS' : 'DATA';
+        su.push({t:t, s:o + ' saw no reply, window is now 0 to ' + s.cw
+                    + ', it will try again', loai:'hong'});
+      }
+    });
+
+    // --- 4e. DIFS va backoff ---
+    TEN.forEach(function(o){
+      var s = S[o];
+      if (s.pha !== 'DIFS' && s.pha !== 'BO') return;
+      var ban = nguonTaiNut(o).length > 0 || s.nav > t;
+      if (s.pha === 'DIFS') {
+        if (ban) { s.conDIFS = DIFS; viec.push({nut:o, loai:'CHO', t0:t, t1:t + DT}); }
+        else {
+          s.conDIFS -= DT;
+          viec.push({nut:o, loai:'DIFS', t0:t, t1:t + DT});
+          if (s.conDIFS <= 1e-9) { s.pha = 'BO'; s.tichSlot = 0; }
+        }
+      } else {
+        if (ban) {
+          s.pha = 'DIFS'; s.conDIFS = DIFS; s.tichSlot = 0;
+          viec.push({nut:o, loai:'DONG', t0:t, t1:t + DT});
+        } else if (s.bo <= 0) {
+          batDauPhat(s, s.keHoach, s.toi); s.pha = 'TX';
+        } else {
+          s.tichSlot += DT;
+          viec.push({nut:o, loai:'BO', t0:t, t1:t + DT, con:s.bo});
+          if (s.tichSlot >= SLOT - 1e-9) { s.tichSlot = 0; s.bo--; }
+        }
+      }
+    });
+
+    // --- 4f. dung khi ca hai ben da xong hoac het viec ---
+    var conViec = TEN.some(function(o){
+      return S[o].phat || S[o].pha === 'DIFS' || S[o].pha === 'BO'
+          || S[o].pha === 'CHO_ACK' || S[o].pha === 'CHO_CTS'
+          || S[o].pha === 'CHO_TX';
+    }) || treo.length > 0;
+    if (!conViec) break;
+    t += DT;
+  }
+
+  // gop cac buoc lien tiep cung loai thanh mot khoang cho de ve
+  var gop = [];
+  viec.forEach(function(v){
+    var cuoi = null;
+    for (var i = gop.length - 1; i >= 0; i--)
+      if (gop[i].nut === v.nut) { cuoi = gop[i]; break; }
+    if (cuoi && cuoi.loai === v.loai && Math.abs(cuoi.t1 - v.t0) < DT * 1.5
+        && cuoi.ten === v.ten && cuoi.con === v.con) {
+      cuoi.t1 = v.t1;
+    } else {
+      gop.push({nut:v.nut, loai:v.loai, ten:v.ten, t0:v.t0, t1:v.t1,
+                con:v.con, f:v.f});
+    }
+  });
+  return {viec:gop, khung:khung, su:su, het:t, T_DATA:T_DATA, S:S};
+}
+
+// =====================================================================
+// 5. VE BAN DO
+// =====================================================================
+var cv = document.getElementById('cv'), ct = cv.getContext('2d');
+var W = 1200, Hm = 420;
+ct.scale(cv.width / W, cv.height / Hm);
+var hien = 'AC', dangKeo = null;
+
+function mo(mau, a){
+  return 'rgba(' + parseInt(mau.slice(1,3),16) + ',' + parseInt(mau.slice(3,5),16)
+       + ',' + parseInt(mau.slice(5,7),16) + ',' + a + ')';
+}
+function chuGiua(s, x, y, mau, co){
+  ct.fillStyle = mau; ct.textAlign = 'center';
+  ct.font = '700 ' + (co || 16) + 'px Calibri, sans-serif';
+  ct.fillText(s, x, y);
+}
+function veNut(n, dang){
+  ct.lineWidth = dang ? 5 : 3; ct.strokeStyle = n.mau; ct.fillStyle = '#fff';
+  if (n.tram) {
+    var s = 24; ct.beginPath();
+    if (ct.roundRect) ct.roundRect(n.x - s, n.y - s, 2*s, 2*s, 7);
+    else ct.rect(n.x - s, n.y - s, 2*s, 2*s);
+    ct.fill(); ct.stroke();
+  } else { ct.beginPath(); ct.arc(n.x, n.y, 25, 0, 6.2832); ct.fill(); ct.stroke(); }
+  ct.fillStyle = n.mau; ct.textAlign = 'center';
+  ct.font = '700 25px Calibri, sans-serif'; ct.fillText(n.t, n.x, n.y + 9);
+  ct.font = '15px Calibri, sans-serif'; ct.fillStyle = '#5A6272';
+  ct.fillText(n.vai, n.x, n.y + 50);
+}
+function muiTen(x1,y1,x2,y2,mau,net){
+  var a = Math.atan2(y2-y1, x2-x1), L = 13;
+  ct.strokeStyle = mau; ct.lineWidth = 3; ct.setLineDash(net ? [8,6] : []);
+  ct.beginPath(); ct.moveTo(x1,y1); ct.lineTo(x2,y2); ct.stroke(); ct.setLineDash([]);
+  ct.beginPath(); ct.moveTo(x2,y2);
+  ct.lineTo(x2 - L*Math.cos(a-0.4), y2 - L*Math.sin(a-0.4));
+  ct.lineTo(x2 - L*Math.cos(a+0.4), y2 - L*Math.sin(a+0.4));
+  ct.closePath(); ct.fillStyle = mau; ct.fill();
+}
+
+function veBanDo(tNow){
+  ct.clearRect(0, 0, W, Hm);
+  var dangTX = [], vaCham = {};
+  if (tNow !== null && KQ) {
+    KQ.khung.forEach(function(f){
+      if (tNow >= f.t0 && tNow < f.t1) dangTX.push(f);
+    });
+    TEN.forEach(function(o){
+      var d = dangTX.filter(function(f){ return f.nut !== o && nghe(f.nut, o); });
+      if (d.length > 1) vaCham[o] = true;
+    });
+  }
+  // vong phu song
+  N.forEach(function(n){
+    var song = dangTX.some(function(f){ return f.nut === n.t; });
+    if (!song && hien.indexOf(n.t) < 0) return;
+    ct.beginPath(); ct.arc(n.x, n.y, R, 0, 6.2832);
+    ct.fillStyle = mo(n.mau, song ? 0.22 : 0.08); ct.fill();
+    ct.strokeStyle = mo(n.mau, song ? 0.95 : 0.5); ct.lineWidth = song ? 4 : 2;
+    ct.setLineDash(song ? [] : [9,7]); ct.stroke(); ct.setLineDash([]);
+    if (song) {
+      var f = dangTX.filter(function(x){ return x.nut === n.t; })[0];
+      chuGiua(n.t + ' is sending ' + f.loai, n.x, n.y - R + 26, n.mau, 17);
+    } else if (hien.indexOf(n.t) >= 0) {
+      chuGiua(n.t + ' reaches this far', n.x, n.y - R + 24, mo(n.mau, 0.85), 15);
+    }
+  });
+  // y dinh gui
+  var b = BO[KB];
+  (function(){
+    var g = nut(b.gui), h = nut(b.toi);
+    muiTen(g.x + 30, g.y - 44, h.x - 30, h.y - 44, '#FF6B35', false);
+    chuGiua(b.gui + ' to ' + b.toi, (g.x + h.x)/2, g.y - 56, '#FF6B35', 17);
+    muiTen(nut('C').x + 30, nut('C').y + 44, nut('D').x - 30, nut('D').y + 44,
+           '#2A9D8F', false);
+    chuGiua('C to D', (nut('C').x + nut('D').x)/2, nut('C').y + 70, '#2A9D8F', 17);
+  })();
+  N.forEach(function(n){
+    veNut(n, dangTX.some(function(f){ return f.nut === n.t; }));
+    if (vaCham[n.t]) {
+      ct.strokeStyle = '#D81E5B'; ct.lineWidth = 5;
+      ct.beginPath(); ct.arc(n.x, n.y, 38, 0, 6.2832); ct.stroke();
+      chuGiua('collision', n.x, n.y - 48, '#D81E5B', 17);
+    } else if (tNow !== null && KQ) {
+      var r = KQ.khung.filter(function(f){
+        return f.toi === n.t && tNow >= f.t0 && tNow < f.t1 && f.sach[n.t]; });
+      if (r.length) chuGiua('receiving ' + r[0].loai, n.x, n.y - 48, '#2A9D8F', 16);
+      else if (KQ.S && navTai(n.t, tNow)) chuGiua('NAV set', n.x, n.y - 48, '#5A6272', 16);
+    }
+  });
+}
+function navTai(o, tNow){
+  return KQ.viec.some(function(v){
+    return v.nut === o && v.loai === 'NAV' && tNow >= v.t0 && tNow < v.t1; });
+}
+
+// =====================================================================
+// 6. VE TIMELINE
+// =====================================================================
+var tl = document.getElementById('tl'), tc = tl.getContext('2d');
+var Wt = 1200, Ht = 350;
+tc.scale(tl.width / Wt, tl.height / Ht);
+var X0 = 92, X1 = 1176, HANG = 56, Y_TOP = 54;
+
+var MAU = {DIFS:'#FF6B35', BO:'#6C5CE7', NAV:'#5A6272', HONG:'#D81E5B',
+           DONG:'#6C5CE7', CHO:'#C8CEDA',
+           RTS:'#D81E5B', CTS:'#D81E5B', DATA:'#1A1F36', ACK:'#2A9D8F'};
+
+function veTimeline(tNow){
+  tc.clearRect(0, 0, Wt, Ht);
+  if (!KQ) return;
+  var T = Math.max(KQ.het, 60), px = function(x){ return X0 + (X1-X0) * x / T; };
+
+  // truc thoi gian
+  tc.strokeStyle = '#E4E8EF'; tc.lineWidth = 1;
+  var buoc = T > 900 ? 200 : T > 400 ? 100 : 50;
+  for (var u = 0; u <= T; u += buoc) {
+    tc.beginPath(); tc.moveTo(px(u), 34); tc.lineTo(px(u), Y_TOP + 4*HANG + 6); tc.stroke();
+    tc.fillStyle = '#5A6272'; tc.textAlign = 'center';
+    tc.font = '13px Calibri, sans-serif'; tc.fillText(u + ' us', px(u), 26);
+  }
+
+  TEN.forEach(function(o, i){
+    var y = Y_TOP + i * HANG;
+    tc.fillStyle = '#5A6272'; tc.textAlign = 'left';
+    tc.font = '700 16px Calibri, sans-serif'; tc.fillText(o, 14, y + 30);
+    tc.font = '12px Calibri, sans-serif';
+    tc.fillText(nut(o).vai, 30, y + 30);
+    tc.strokeStyle = '#E4E8EF'; tc.lineWidth = 1;
+    tc.beginPath(); tc.moveTo(X0, y + 44); tc.lineTo(X1, y + 44); tc.stroke();
+  });
+
+  KQ.viec.forEach(function(v){
+    var i = TEN.indexOf(v.nut), y = Y_TOP + i * HANG, x0 = px(v.t0), w = px(v.t1) - x0;
+    if (w < 0.6) w = 0.6;
+    if (v.loai === 'CHO') {
+      // Khoang nut phai dung lai vi kenh ban. Day chinh la cho dong ho
+      // dem lui bi dong bang o slide 26, nen phai nhin thay duoc.
+      tc.fillStyle = mo2('#5A6272', 0.13); tc.fillRect(x0, y + 10, w, 22);
+      if (w > 74) { tc.fillStyle = '#5A6272'; tc.textAlign = 'center';
+        tc.font = '700 12px Calibri, sans-serif';
+        tc.fillText('frozen, medium busy', x0 + w/2, y + 26); }
+      return;
+    }
+    if (v.loai === 'TX') {
+      var mau = MAU[v.ten] || '#1A1F36';
+      tc.fillStyle = v.f && v.f.hong ? mo2(mau, 0.45) : mau;
+      tc.fillRect(x0, y + 6, w, 30);
+      if (w > 34) {
+        tc.fillStyle = '#fff'; tc.textAlign = 'center';
+        tc.font = '700 14px Calibri, sans-serif';
+        tc.fillText(v.ten, x0 + w/2, y + 26);
+      }
+      if (v.f && v.f.hong) {
+        tc.strokeStyle = '#D81E5B'; tc.lineWidth = 2;
+        tc.strokeRect(x0, y + 6, w, 30);
+      }
+    } else if (v.loai === 'NAV') {
+      tc.fillStyle = mo2('#5A6272', 0.18); tc.fillRect(x0, y + 6, w, 30);
+      tc.strokeStyle = mo2('#5A6272', 0.75); tc.lineWidth = 1.5;
+      tc.strokeRect(x0, y + 6, w, 30);
+      if (w > 40) { tc.fillStyle = '#5A6272'; tc.textAlign = 'center';
+        tc.font = '700 13px Calibri, sans-serif'; tc.fillText('NAV', x0 + w/2, y + 26); }
+    } else if (v.loai === 'SIFS') {
+      tc.fillStyle = mo2('#2A9D8F', 0.30); tc.fillRect(x0, y + 10, w, 22);
+      tc.strokeStyle = mo2('#2A9D8F', 0.8); tc.lineWidth = 1.2;
+      tc.strokeRect(x0, y + 10, w, 22);
+      if (w > 30) { tc.fillStyle = '#1F6F66'; tc.textAlign = 'center';
+        tc.font = '700 12px Calibri, sans-serif'; tc.fillText('SIFS', x0 + w/2, y + 26); }
+    } else if (v.loai === 'DIFS') {
+      tc.fillStyle = mo2('#FF6B35', 0.22); tc.fillRect(x0, y + 10, w, 22);
+      if (w > 34) { tc.fillStyle = '#C24A17'; tc.textAlign = 'center';
+        tc.font = '700 12px Calibri, sans-serif'; tc.fillText('DIFS', x0 + w/2, y + 26); }
+    } else if (v.loai === 'BO') {
+      tc.fillStyle = mo2('#6C5CE7', 0.26); tc.fillRect(x0, y + 10, w, 22);
+      tc.strokeStyle = mo2('#6C5CE7', 0.6); tc.lineWidth = 1;
+      tc.strokeRect(x0, y + 10, w, 22);
+      if (w > 15) { tc.fillStyle = '#4A3BBF'; tc.textAlign = 'center';
+        tc.font = '700 12px Calibri, sans-serif';
+        tc.fillText(String(v.con), x0 + w/2, y + 26); }
+    } else if (v.loai === 'HONG') {
+      tc.fillStyle = mo2('#D81E5B', 0.3); tc.fillRect(x0, y + 2, Math.max(w,2), 38);
+    } else if (v.loai === 'DONG') {
+      tc.fillStyle = mo2('#6C5CE7', 0.55); tc.fillRect(x0, y + 10, Math.max(w,2), 22);
+    }
+  });
+
+  if (tNow !== null) {
+    tc.strokeStyle = '#FF6B35'; tc.lineWidth = 2;
+    tc.beginPath(); tc.moveTo(px(tNow), 32); tc.lineTo(px(tNow), Y_TOP + 4*HANG + 6);
+    tc.stroke();
+    tc.fillStyle = '#FF6B35'; tc.textAlign = 'center';
+    tc.font = '700 13px Calibri, sans-serif';
+    tc.fillText(Math.round(tNow) + ' us', px(tNow), Y_TOP + 4*HANG + 22);
+  }
+}
+function mo2(mau, a){
+  return 'rgba(' + parseInt(mau.slice(1,3),16) + ',' + parseInt(mau.slice(3,5),16)
+       + ',' + parseInt(mau.slice(5,7),16) + ',' + a + ')';
+}
+
+// =====================================================================
+// 7. BANG, DIEU KIEN, NHAT KY, KET QUA
+// =====================================================================
+function bang(){
+  var h = '<tr><th class="r">hears</th>';
+  TEN.forEach(function(c){ h += '<th>' + c + '</th>'; }); h += '</tr>';
+  TEN.forEach(function(r){
+    h += '<tr><th class="r">' + r + '</th>';
+    TEN.forEach(function(c){
+      h += r === c ? '<td class="f">&middot;</td>'
+         : (nghe(r,c) ? '<td class="t">yes</td>' : '<td class="f">no</td>');
+    });
+    h += '</tr>';
+  });
+  document.getElementById('bang').innerHTML = h;
+}
+function veLog(tNow){
+  var h = KQ.su.map(function(e, i){
+    var c = e.loai === 'hong' ? 'r' : e.loai === 'ok' ? 'g' : '';
+    var qua = tNow === null || tNow >= e.t;
+    return '<div class="' + (qua ? '' : 'mo') + '" style="opacity:' + (qua ? 1 : .28) + '">'
+         + '<b>' + String(Math.round(e.t)).padStart(4,' ') + ' us</b>&nbsp; '
+         + (c ? '<span class="' + c + '">' + e.s + '</span>' : e.s) + '</div>';
+  }).join('');
+  document.getElementById('log').innerHTML = h;
+}
+function veKQ(){
+  var k = {};
+  KQ.khung.forEach(function(f){
+    if (f.loai !== 'DATA') return;
+    k[f.nut] = k[f.nut] || {gui:0, hong:0};
+    k[f.nut].gui++; if (f.hong) k[f.nut].hong++;
+  });
+  var h = Object.keys(k).map(function(o){
+    var v = k[o], ok = v.gui - v.hong;
+    return '<span>' + o + ': <b style="color:' + (ok ? '#2A9D8F' : '#D81E5B') + '">'
+         + ok + ' of ' + v.gui + '</b> data frames got through</span>';
+  }).join('');
+  h += '<span>whole scene: <b>' + Math.round(KQ.het) + ' us</b></span>';
+  document.getElementById('kq').innerHTML = h;
+}
+function veDK(){
+  document.getElementById('dk').innerHTML = DKnay().map(function(d){
+    var v = d.f();
+    return '<li class="' + (v?'y':'n') + '"><span class="d">' + (v?'✓':'✕')
+         + '</span><span>' + d.m + '</span></li>';
+  }).join('');
+  var k = document.getElementById('ket'), v = dung();
+  k.className = 'ket ' + (v ? 'y' : 'n');
+  k.textContent = BO[KB].ket[v ? 0 : 1];
+}
+
+// =====================================================================
+// 8. CHAY VA PHAT LAI
+// =====================================================================
+var KQ = null, tNow = 0, chay = false, tocDo = 14, lanCuoi = 0;
+
+function tinhLai(){
+  KQ = moPhong(); tNow = 0;
+  veDK(); bang(); veKQ(); veLog(0); veTimeline(0); veBanDo(0);
+  document.getElementById('vT').textContent =
+    Math.round(tocDo) + ' us per second of wall clock';
+  document.getElementById('lbA').textContent = BO[KB].gui + ' draws ' + boA + ' slots';
+  document.getElementById('lbC').textContent = 'C draws ' + boC + ' slots';
+  document.getElementById('vR').textContent = 'radius ' + R;
+}
+function vong(ts){
+  if (chay && KQ) {
+    if (!lanCuoi) lanCuoi = ts;
+    tNow += (ts - lanCuoi) / 1000 * tocDo;
+    lanCuoi = ts;
+    if (tNow >= KQ.het) { tNow = KQ.het; chay = false; datPlay(); }
+    veTimeline(tNow); veBanDo(tNow); veLog(tNow);
+  } else lanCuoi = 0;
+  requestAnimationFrame(vong);
+}
+function datPlay(){
+  var b = document.getElementById('play');
+  b.innerHTML = chay ? '&#10073;&#10073;&nbsp; pause' : '&#9654;&nbsp; play';
+  b.classList.toggle('on', chay);
+}
+
+// =====================================================================
+// 9. DIEU KHIEN
+// =====================================================================
+function toaDo(e){
+  var b = cv.getBoundingClientRect();
+  return {x:(e.clientX-b.left)/b.width*W, y:(e.clientY-b.top)/b.height*Hm};
+}
+cv.addEventListener('pointerdown', function(e){
+  var p = toaDo(e);
+  N.forEach(function(n){ if (Math.hypot(n.x-p.x, n.y-p.y) < 34) dangKeo = n; });
+  if (dangKeo) { cv.setPointerCapture(e.pointerId); cv.classList.add('keo'); }
+});
+cv.addEventListener('pointermove', function(e){
+  if (!dangKeo) return;
+  var p = toaDo(e);
+  dangKeo.x = Math.max(40, Math.min(W-40, p.x));
+  dangKeo.y = Math.max(74, Math.min(Hm-66, p.y));
+  tinhLai();
+});
+cv.addEventListener('pointerup', function(){ dangKeo = null; cv.classList.remove('keo'); });
+
+function nhom(sel, dat){
+  Array.prototype.forEach.call(document.querySelectorAll(sel), function(b){
+    b.addEventListener('click', function(){
+      Array.prototype.forEach.call(document.querySelectorAll(sel), function(o){
+        o.classList.remove('on'); });
+      b.classList.add('on'); dat(b); chay = false; datPlay(); tinhLai();
+    });
+  });
+}
+nhom('.nut[data-k]', function(b){ KB = b.getAttribute('data-k'); });
+nhom('.nut[data-p]', function(b){ TAI = +b.getAttribute('data-p'); });
+
+document.getElementById('sA').addEventListener('input', function(e){ boA = +e.target.value; tinhLai(); });
+document.getElementById('sC').addEventListener('input', function(e){ boC = +e.target.value; tinhLai(); });
+document.getElementById('sR').addEventListener('input', function(e){ R = +e.target.value; tinhLai(); });
+document.getElementById('sV').addEventListener('input', function(e){
+  tocDo = +e.target.value;
+  document.getElementById('vT').textContent = tocDo + ' us per second of wall clock';
+});
+document.getElementById('play').addEventListener('click', function(){
+  if (tNow >= KQ.het) tNow = 0;
+  chay = !chay; lanCuoi = 0; datPlay();
+});
+document.getElementById('rew').addEventListener('click', function(){
+  tNow = 0; chay = false; datPlay(); veTimeline(0); veBanDo(0); veLog(0);
+});
+document.getElementById('step').addEventListener('click', function(){
+  chay = false; datPlay();
+  var ke = KQ.su.filter(function(e){ return e.t > tNow + 0.5; })[0];
+  tNow = ke ? ke.t + 0.5 : KQ.het;
+  veTimeline(tNow); veBanDo(tNow); veLog(tNow);
+});
+document.getElementById('reset').addEventListener('click', function(){
+  N = GOC.map(function(n){ return Object.assign({}, n); });
+  R = 245; document.getElementById('sR').value = 245; tinhLai();
+});
+
+tinhLai(); requestAnimationFrame(vong);
+
+window.__kiem = {N:N, GOC:GOC, KHOANG:KHOANG, nghe:nghe, kc:kc, BO:BO, DKnay:DKnay,
+  dung:dung, nut:nut, moPhong:moPhong, hang:{SIFS:SIFS, SLOT:SLOT, DIFS:DIFS, PRE:PRE,
+  T_ACK:T_ACK, T_RTS:T_RTS, T_CTS:T_CTS, CWMIN:CWMIN},
+  dat:function(o){ if ('kb' in o) KB = o.kb; if ('rts' in o) RTS_ON = o.rts;
+                   if ('tai' in o) TAI = o.tai; if ('boA' in o) boA = o.boA;
+                   if ('boC' in o) boC = o.boC; if ('R' in o) R = o.R; },
+  lay:function(){ return {KB:KB, RTS_ON:RTS_ON, TAI:TAI, boA:boA, boC:boC, R:R}; }};
+})();
+</script>
+</body>
+</html>

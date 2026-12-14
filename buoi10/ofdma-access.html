@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OFDMA: how LTE shares the time-frequency grid</title>
+<style>
+:root{--ink:#1A1F36;--acc:#FF6B35;--teal:#2A9D8F;--mut:#5A6272;--line:#E4E8EF;--tint:#F2F4F8;--dark:#141B34;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Calibri,Segoe UI,system-ui,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--dark);color:#fff;padding:18px 26px}
+header .k{font-size:12px;letter-spacing:2.5px;color:var(--acc);font-weight:700}
+header h1{margin:4px 0 0;font-family:Cambria,Georgia,serif;font-size:27px;font-weight:700}
+header p{margin:5px 0 0;font-size:14px;color:#AEB8CE;max-width:980px;line-height:1.5}
+main{padding:22px 26px 40px;max-width:1240px;margin:0 auto}
+p.sub{color:var(--mut);font-size:15px;margin:0 0 16px;line-height:1.55}
+p.sub b{color:var(--ink)}
+canvas{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+.buoc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
+.nhan{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);font-weight:700;margin:0 6px 0 0}
+.nut{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 15px;
+  font-family:inherit;font-size:13.5px;color:var(--mut);cursor:pointer}
+.nut:hover{border-color:var(--acc);color:var(--ink)}
+.nut.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.ghi{border-left:3px solid var(--acc);padding:4px 0 4px 14px;margin:14px 0;color:var(--mut);
+  font-size:15.5px;line-height:1.6;min-height:78px}
+.ghi b{color:var(--ink)}
+ol.ds{margin:0;padding-left:24px;font-size:14px;color:var(--mut);line-height:1.55;columns:2;column-gap:36px}
+ol.ds li{cursor:pointer;padding:1px 4px;border-radius:5px}
+ol.ds li:hover{background:var(--tint)}
+ol.ds li.on{background:#FFF0E8;color:var(--ink);font-weight:700}
+h3{font-size:14px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut);margin:16px 0 6px}
+.nguon{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">INT3303 · SESSION 10</div>
+  <h1>OFDMA: how LTE shares the time-frequency grid</h1>
+  <p>One LTE cell, three phones, a 3 MHz channel cut into 15 resource blocks of 180 kHz. Every 1 ms
+     the base station (eNodeB) deals the blocks out again: different UEs on different blocks at the
+     same time, and a new deal in the next millisecond. Frequency and time are both shared.</p>
+</header>
+<main>
+
+<p class="sub">UE <b>A</b> is close to the base station, UE <b>B</b> is in the middle of the cell, UE
+<b>C</b> is at the edge. Each UE sees its own channel, strong on some blocks and weak on others, and
+the pattern changes from one millisecond to the next. Follow one subframe in six steps, then let the
+deals pile up in the time-frequency map on the right.</p>
+
+<div class="buoc">
+  <span class="nhan">mode</span>
+  <button class="nut on" data-mode="tay">step by step</button>
+  <button class="nut" data-mode="tu">auto</button>
+  <span style="width:14px"></span>
+  <button class="nut" id="bLui">&larr; back</button>
+  <button class="nut" id="bToi">next &rarr;</button>
+  <button class="nut" id="bLai">replay step</button>
+  <button class="nut" id="bSau">next subframe &#8677;</button>
+  <button class="nut" id="bDau">restart</button>
+  <span id="nhomTu" style="display:none;gap:8px;align-items:center">
+    <span style="width:14px"></span>
+    <button class="nut" id="bChay">pause</button>
+    <span class="nhan">speed</span>
+    <button class="nut" data-sp="1.6">slow</button>
+    <button class="nut on" data-sp="1">normal</button>
+    <button class="nut" data-sp="0.45">fast</button>
+  </span>
+</div>
+<div class="buoc">
+  <span class="nhan">scheduler</span>
+  <button class="nut" data-ll="rr">round robin</button>
+  <button class="nut" data-ll="mt">max throughput</button>
+  <button class="nut on" data-ll="pf">proportional fair</button>
+</div>
+<p class="nguon" id="cheDo" style="margin:-4px 0 10px"></p>
+
+<canvas id="c" width="1180" height="800"></canvas>
+<div class="ghi" id="ghi"></div>
+
+<h3>Steps in one subframe</h3>
+<ol class="ds" id="ds"></ol>
+
+<p class="nguon"><b>What is simplified.</b> The channel of each UE is a made-up multipath channel that
+changes a little every millisecond; the switch points between QPSK, 16QAM and 64QAM are illustrative.
+Real LTE reports one of 15 CQI values that also fixes the code rate, keeps part of every subframe for
+control and reference signals, and the rates here are <b>raw</b>: 168 resource elements per block per
+subframe times the bits per symbol, before coding. The three schedulers are textbook examples; the
+standard does not fix the algorithm.</p>
+
+<p class="nguon">Sources: Beard, <i>Wireless Communication Networks and Systems</i>, ch. 14:
+OFDMA on the downlink, UEs scheduled on the subcarriers that are best for them (pp. 490 to 491);
+slot 0.5 ms, subframe 1 ms, scheduling 1000 times a second (p. 493); resource block 12 &times; 15 kHz
+= 180 kHz with 84 resource elements per slot, 3 MHz = 15 blocks (table 14.6), the base station decides
+the blocks (p. 496); CQI and QPSK, 16QAM, 64QAM (table 14.7, p. 497). Kurose and Ross, 9th ed.,
+7.3.5: round robin, maximum throughput and proportional fair scheduling.</p>
+
+<script>
+(function(){
+  var cv = document.getElementById('c'), r0 = window.devicePixelRatio || 1;
+  var W = 1180, H = 800;
+  cv.width = W*r0; cv.height = H*r0;
+  var g = cv.getContext('2d'); g.setTransform(r0,0,0,r0,0,0);
+  var MUC = '#1A1F36', MO = '#5A6272', CAM = '#FF6B35', XAM = '#9AA3B2', NHAT = '#F2F4F8', DUONG = '#E4E8EF';
+  var MAU = ['#E8643A', '#3E7CC0', '#1F2A4D'];          // UE A, B, C
+  var TEN = ['A', 'B', 'C'];
+  function chu(s, x, y, co, mau, canh, dam){
+    g.font = (dam?'700 ':'')+co+'px Calibri, Segoe UI, sans-serif';
+    g.fillStyle = mau || MUC; g.textAlign = canh || 'left'; g.textBaseline = 'middle';
+    g.fillText(s, x, y);
+  }
+  function o(x, y, w, h, nen, vien, lw){
+    if (nen){ g.fillStyle = nen; g.fillRect(x, y, w, h); }
+    if (vien){ g.strokeStyle = vien; g.lineWidth = lw || 1; g.strokeRect(x, y, w, h); }
+  }
+  function em(p){ return p < 0 ? 0 : p > 1 ? 1 : p*p*(3 - 2*p); }
+  function muiTen(x1, y1, x2, y2, mau, lw){
+    g.strokeStyle = mau; g.fillStyle = mau; g.lineWidth = lw || 2;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    var a = Math.atan2(y2 - y1, x2 - x1), k = 10;
+    g.beginPath(); g.moveTo(x2, y2);
+    g.lineTo(x2 - k*Math.cos(a - 0.4), y2 - k*Math.sin(a - 0.4));
+    g.lineTo(x2 - k*Math.cos(a + 0.4), y2 - k*Math.sin(a + 0.4));
+    g.closePath(); g.fill();
+  }
+
+  // ---------------- so lieu ----------------
+  // Bang 14.6 (B.496): 3 MHz = 15 khoi 180 kHz. Moi khoi: 84 phan tu tai nguyen
+  // moi slot, 2 slot moi subframe 1 ms (B.493) => 168 phan tu moi ms.
+  var NB = 15, RE = 2*84, BIT = [2, 4, 6], TENDC = ['QPSK', '16QAM', '64QAM'], NHANDC = ['Q', '16', '64'];
+  if (NB*180 !== 2700 || RE !== 168) throw new Error('so lieu khoi');
+  var TOI_DA = NB*RE*6/1000;                             // Mbps tho, ca 15 khoi 64QAM
+  // Kenh minh hoa (ngoai sach): 4 tia, tre us, cong suat dB; moi UE mot bo he so
+  // phuc, bien doi AR(1) moi ms. SNR trung binh theo khoang cach, nguong chuyen
+  // dieu che la minh hoa.
+  var TRE = [0, 0.5, 1.6, 3.0], PdB = [0, -3, -6, -9], RHO = 0.88;
+  var SNR_TB = [16, 10, 4], NGUONG = [10, 16];
+  var hat = 11;
+  function ngau(){ hat = (hat*16807) % 2147483647; return (hat - 1)/2147483646; }
+  function gauss(){ var u = 0; while (u === 0) u = ngau(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*ngau()); }
+  var M = {};                                            // trang thai mo phong
+  function khoiTao(){
+    hat = 11;
+    M.n = 0; M.hist = []; M.tong = [0, 0, 0]; M.tb = [2, 2, 2];
+    M.h = [0,1,2].map(function(){ return TRE.map(function(t, k){
+      var s = Math.sqrt(Math.pow(10, PdB[k]/10)/2); return [s*gauss(), s*gauss()]; }); });
+    // cho o da chay mot luc truoc khi xem: trung binh truot cua PF da on dinh,
+    // nen ngay subframe dau PF da chia cho ca ba UE
+    var ll = LL; LL = 'pf'; tinhSubframe();
+    for (var k = 0; k < 40; k++) sangSubframe();
+    LL = ll; M.n = 0; M.hist = []; M.tong = [0, 0, 0];
+    tinhSubframe();
+  }
+  function tienKenh(){
+    M.h.forEach(function(hu){ hu.forEach(function(hk, k){
+      var s = Math.sqrt((1 - RHO*RHO)*Math.pow(10, PdB[k]/10)/2);
+      hk[0] = RHO*hk[0] + s*gauss(); hk[1] = RHO*hk[1] + s*gauss(); }); });
+  }
+  function tinhSubframe(){
+    var tongP = PdB.reduce(function(a, d){ return a + Math.pow(10, d/10); }, 0);
+    M.snr = []; M.dc = []; M.r = [];
+    for (var u = 0; u < 3; u++){
+      M.snr.push([]); M.dc.push([]); M.r.push([]);
+      for (var i = 0; i < NB; i++){
+        var f = (i - (NB - 1)/2)*0.18, re = 0, im = 0;   // MHz x us = chu ky
+        for (var k = 0; k < TRE.length; k++){
+          var ph = -2*Math.PI*f*TRE[k], c = Math.cos(ph), s = Math.sin(ph), hk = M.h[u][k];
+          re += hk[0]*c - hk[1]*s; im += hk[0]*s + hk[1]*c;
+        }
+        var snr = SNR_TB[u] + 10*Math.log10(Math.max(1e-4, (re*re + im*im)/tongP));
+        var d = snr >= NGUONG[1] ? 2 : snr >= NGUONG[0] ? 1 : 0;
+        M.snr[u].push(snr); M.dc[u].push(d); M.r[u].push(RE*BIT[d]);
+      }
+    }
+    chia();
+  }
+  var LL = 'pf';
+  function chia(){
+    M.cap = []; M.ll = LL;
+    for (var i = 0; i < NB; i++){
+      var best = 0, v = -1;
+      for (var u = 0; u < 3; u++){
+        var m = LL === 'rr' ? ((i + M.n) % 3 === u ? 1 : 0)
+              : LL === 'mt' ? M.r[u][i] + 1e-3*M.snr[u][i]
+              : M.r[u][i]/(M.tb[u]*1000) + 1e-6*M.snr[u][i];
+        if (m > v){ v = m; best = u; }
+      }
+      M.cap.push(best);
+    }
+    M.toc = [0, 0, 0]; M.so = [0, 0, 0];
+    M.cap.forEach(function(u, i){ M.toc[u] += M.r[u][i]/1000; M.so[u]++; });
+    var t = M.toc[0] + M.toc[1] + M.toc[2];
+    if (t > TOI_DA + 1e-9) throw new Error('vuot tran');
+    if (M.so[0] + M.so[1] + M.so[2] !== NB) throw new Error('khoi bi trung');
+  }
+  function sangSubframe(){
+    M.hist.push({cap: M.cap.slice(), dc: M.cap.map(function(u, i){ return M.dc[u][i]; })});
+    if (M.hist.length > 14) M.hist.shift();
+    for (var u = 0; u < 3; u++){
+      M.tong[u] += M.toc[u];
+      M.tb[u] = 0.9*M.tb[u] + 0.1*M.toc[u];            // trung binh truot, PF
+    }
+    M.n++; tienKenh(); tinhSubframe();
+  }
+
+  // ---------------- cac buoc ----------------
+  var BUOC = [
+    {ten:'Each UE sees its own channel', ghi:'Multipath makes the channel strong on some blocks and weak on others, and each UE has its own pattern. Darker means a better block. A is close to the base station and sees good blocks almost everywhere; C at the cell edge sees mostly weak ones.'},
+    {ten:'The UEs report channel quality', ghi:'Every UE reports a channel quality indicator (CQI) for each block. From it the base station knows the densest modulation each block can carry for that UE: Q = QPSK, 2 bits per symbol; 16 = 16QAM, 4 bits; 64 = 64QAM, 6 bits.'},
+    {ten:'The scheduler deals the blocks', ghi:''},
+    {ten:'One OFDM signal carries everybody', ghi:'The base station puts each UE\'s bits on that UE\'s blocks, with the modulation chosen for it, and sends one OFDM signal over the whole 3 MHz. The subcarriers are orthogonal, so blocks of different UEs sit side by side with no guard band and do not interfere.'},
+    {ten:'Each UE keeps its own blocks', ghi:'Every UE receives the whole signal, runs the FFT and keeps only the blocks the base station told it are its own. Within this millisecond the UEs are separated by frequency, as in FDMA.'},
+    {ten:'1 ms later: a new deal', ghi:'The deal becomes one column of the time-frequency map. The channels have moved, so the next millisecond is dealt again. Across columns the UEs are separated by time, as in TDMA: OFDMA shares both axes at once.'}
+  ];
+  var GHI_CHIA = {
+    rr: 'Round robin hands the blocks out in turn, A, B, C, A, ..., without looking at the channel. Everyone gets the same number of blocks, but many land on weak blocks, so the cell carries fewer bits.',
+    mt: 'Max throughput gives every block to the UE that can carry the most bits on it. The cell carries the most bits, but C at the edge almost never wins a block.',
+    pf: 'Proportional fair gives each block to the UE whose rate on it is highest compared with that UE\'s own recent average. Each UE tends to get the blocks where it is at its best, and C still gets served.'
+  };
+  var DUR = 1.6;
+
+  // ---------------- bo cuc ----------------
+  var Y0 = 150, CH = 28, YD = Y0 + NB*CH;               // hang tren cung la khoi 15
+  var XQ = [300, 362, 424], CWQ = 54, XD = 545, CWD = 64;
+  var XG = 700, CWG = 26, NG = 14;
+  function yKhoi(i){ return Y0 + (NB - 1 - i)*CH; }
+
+  function veTram(p){
+    // o mang: tram goc duoi trai, ba UE theo khoang cach
+    var bx = 60, by = 555;
+    g.strokeStyle = DUONG; g.lineWidth = 1.5; g.setLineDash([6, 5]);
+    g.beginPath(); g.arc(bx, by, 200, -Math.PI/2, 0); g.stroke(); g.setLineDash([]);
+    chu('cell edge', bx + 12, by - 212, 13, XAM, 'left');
+    g.strokeStyle = MUC; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(bx - 16, by + 30); g.lineTo(bx, by - 30); g.lineTo(bx + 16, by + 30); g.stroke();
+    g.beginPath(); g.moveTo(bx - 9, by + 4); g.lineTo(bx + 9, by + 4); g.stroke();
+    chu('base station', bx, by + 48, 14, MUC, 'center', true);
+    var ue = M.vt = [[110, 495], [155, 445], [200, 400]];
+    for (var u = 0; u < 3; u++){
+      var x = ue[u][0], y = ue[u][1];
+      g.fillStyle = '#FFFFFF'; g.strokeStyle = MAU[u]; g.lineWidth = 2.5;
+      g.beginPath(); g.roundRect(x - 12, y - 19, 24, 38, 5); g.fill(); g.stroke();
+      chu(TEN[u], x, y, 16, MAU[u], 'center', true);
+    }
+    chu('UE A: near', 30, 200, 14, MAU[0], 'left', true);
+    chu('UE B: middle', 30, 220, 14, MAU[1], 'left', true);
+    chu('UE C: cell edge', 30, 240, 14, MAU[2], 'left', true);
+    var i = S.i, q = em(p);
+    if (i === 1){                                        // bao cao CQI
+      for (u = 0; u < 3; u++){
+        var a = ue[u], t = (q*1.4 - u*0.2);
+        if (t <= 0) continue; t = Math.min(1, t);
+        muiTen(a[0] - 10, a[1] + 14, a[0] - 10 + (bx + 22 - a[0] + 10)*t, a[1] + 14 + (by - 22 - a[1] - 14)*t, MAU[u], 2);
+      }
+      chu('CQI reports to the base station', 30, 280, 14, MO, 'left', true);
+    }
+    if (i === 3 || i === 4){                             // song tu tram
+      for (var k = 0; k < 3; k++){
+        var rr = ((i === 3 ? q : 1)*190 + k*60) % 190 + 20;
+        g.strokeStyle = 'rgba(255,107,53,' + (0.65*(1 - rr/215)).toFixed(3) + ')'; g.lineWidth = 3;
+        g.beginPath(); g.arc(bx, by - 30, rr, -Math.PI/2 + 0.15, -0.15); g.stroke();
+      }
+      chu('one OFDM signal over 3 MHz', 30, 280, 14, CAM, 'left', true);
+    }
+  }
+
+  function veBao(p){
+    var i = S.i, q = em(p);
+    chu('What each UE reports', XQ[0], 72, 16, MUC, 'left', true);
+    chu('darker = better block', XQ[0], 96, 14, MO, 'left');
+    // so khoi ben trai
+    for (var b = 0; b < NB; b++) chu(String(b + 1), XQ[0] - 8, yKhoi(b) + CH/2, 13, XAM, 'right');
+    chu('block', XQ[0] - 8, Y0 - 14, 13, XAM, 'right');
+    var hienQ = i === 0 ? q : 1;                         // buoc 1: hien dan tu tren xuong
+    var hienN = i === 1 ? q : i > 1 ? 1 : 0;             // buoc 2: nhan dieu che
+    var quet = i === 2 ? q : i > 2 ? 1 : 0;              // buoc 3: quet chia khoi
+    for (var u = 0; u < 3; u++){
+      chu('UE ' + TEN[u], XQ[u] + CWQ/2, Y0 - 14, 15, MAU[u], 'center', true);
+      for (b = 0; b < NB; b++){
+        var hang = NB - 1 - b;                           // thu tu tu tren xuong
+        var x = XQ[u], y = yKhoi(b);
+        o(x, y, CWQ, CH, '#FFFFFF', DUONG, 1);
+        if (hang/NB >= hienQ) continue;
+        var cl = Math.max(0, Math.min(1, (M.snr[u][b] + 2)/28));
+        var mo = (i === 4 || i === 5) && M.cap[b] !== u;
+        var gp = g.globalAlpha;
+        g.globalAlpha = mo ? 0.12 : 0.15 + 0.8*cl;
+        o(x + 1, y + 1, CWQ - 2, CH - 2, MAU[u]);
+        g.globalAlpha = gp;
+        if (hang/NB < hienN) chu(NHANDC[M.dc[u][b]], x + CWQ/2, y + CH/2, 14,
+          (mo ? XAM : 0.15 + 0.8*cl > 0.5 ? '#FFFFFF' : MUC), 'center', true);
+        if (hang/NB < quet && M.cap[b] === u && !mo){
+          g.strokeStyle = MUC; g.lineWidth = 2.6; g.strokeRect(x + 2, y + 2, CWQ - 4, CH - 4);
+        }
+      }
+    }
+    if (i === 4) chu('each UE keeps only its own blocks', XQ[0], YD + 22, 14, CAM, 'left', true);
+    // con tro quet
+    if (i === 2 && q < 1){
+      var yq = Y0 + q*NB*CH;
+      g.strokeStyle = CAM; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(XQ[0] - 4, yq); g.lineTo(XD + CWD + 4, yq); g.stroke();
+    }
+    // cot "dealt"
+    chu('Dealt', XD + CWD/2, 72, 16, MUC, 'center', true);
+    chu('this 1 ms', XD + CWD/2, 96, 14, MO, 'center');
+    muiTen(XQ[2] + CWQ + 10, Y0 + NB*CH/2, XD - 10, Y0 + NB*CH/2, quet > 0 ? CAM : DUONG, 2.5);
+    if (i < 5) veCot(0, CWD, quet);
+    else for (b = 0; b < NB; b++) o(XD, yKhoi(b), CWD, CH, NHAT, DUONG, 1);
+    if (i === 3){
+      g.strokeStyle = CAM; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(XD + CWD + 8, Y0); g.lineTo(XD + CWD + 14, Y0); g.lineTo(XD + CWD + 14, YD);
+      g.lineTo(XD + CWD + 8, YD); g.stroke();
+      chu('one', XD + CWD + 20, Y0 + NB*CH/2 - 30, 14, CAM, 'left', true);
+      chu('OFDM', XD + CWD + 20, Y0 + NB*CH/2 - 10, 14, CAM, 'left', true);
+      chu('signal', XD + CWD + 20, Y0 + NB*CH/2 + 10, 14, CAM, 'left', true);
+    }
+  }
+
+  // cot "dealt": dx la doan da truot sang phai, wd la be rong hien tai
+  function veCot(dx, wd, quet){
+    for (var b = 0; b < NB; b++){
+      var hang = NB - 1 - b, y = yKhoi(b);
+      if (dx === 0) o(XD, y, CWD, CH, NHAT, DUONG, 1);
+      if (hang/NB >= quet) continue;
+      var uu = M.cap[b];
+      o(XD + dx, y, wd, CH, MAU[uu], '#FFFFFF', 1.2);
+      var nh = wd > 50 ? TEN[uu] + ' ' + NHANDC[M.dc[uu][b]] : TEN[uu];
+      chu(nh, XD + dx + wd/2, y + CH/2, 14, '#FFFFFF', 'center', true);
+    }
+  }
+
+  function veBanDo(p){
+    var i = S.i, q = em(p);
+    chu('Time-frequency map', XG, 72, 16, MUC, 'left', true);
+    chu('one column per 1 ms subframe', XG, 96, 14, MO, 'left');
+    o(XG, Y0, NG*CWG, NB*CH, NHAT, DUONG, 1);
+    var lech = i === 5 ? q : 0, n = M.hist.length;
+    for (var c = 0; c < n; c++){
+      var x = XG + (NG - n + c - lech)*CWG;
+      if (x < XG - 0.5) continue;
+      for (var b = 0; b < NB; b++){
+        var y = yKhoi(b);
+        o(x, y, CWG, CH, MAU[M.hist[c].cap[b]], '#FFFFFF', 1);
+        chu(TEN[M.hist[c].cap[b]], x + CWG/2, y + CH/2, 13, '#FFFFFF', 'center', true);
+      }
+    }
+    g.strokeStyle = MUC; g.lineWidth = 1.4; g.strokeRect(XG, Y0, NG*CWG, NB*CH);
+    muiTen(XG, YD + 20, XG + NG*CWG, YD + 20, MO, 1.8);
+    chu('time', XG + NG*CWG/2, YD + 38, 14, MO, 'center');
+    muiTen(XG + NG*CWG + 16, YD, XG + NG*CWG + 16, Y0, MO, 1.8);
+    chu('frequency', XG + NG*CWG + 28, Y0 + 10, 14, MO, 'left');
+    chu('15 blocks', XG + NG*CWG + 28, Y0 + 30, 14, MO, 'left');
+    chu('x 180 kHz', XG + NG*CWG + 28, Y0 + 50, 14, MO, 'left');
+    if (i === 5) veCot(q*(XG + (NG - 1)*CWG - XD), CWD + (CWG - CWD)*q, 1);   // cot truot vao ban do
+    chu('subframe ' + (M.n + 1) + ', t = ' + M.n + ' to ' + (M.n + 1) + ' ms', XG + NG*CWG, 120, 14, CAM, 'right', true);
+  }
+
+  function veToc(p){
+    var i = S.i, q = em(p);
+    var y0 = 650, x0 = 130, wmax = 560;
+    g.strokeStyle = DUONG; g.lineWidth = 1; g.beginPath(); g.moveTo(20, 625); g.lineTo(W - 20, 625); g.stroke();
+    chu('Raw rate in this subframe (bits in 1 ms)', 30, y0 - 8, 15, MUC, 'left', true);
+    chu('scheduler: ' + {rr:'round robin', mt:'max throughput', pf:'proportional fair'}[M.ll], x0 + wmax + 40, y0 - 8, 15, CAM, 'left', true);
+    var hien = i >= 4 ? (i === 4 ? q : 1) : 0;
+    var tong = 0;
+    for (var u = 0; u < 3; u++){
+      var y = y0 + 22 + u*38;
+      chu('UE ' + TEN[u], 30, y + 12, 15, MAU[u], 'left', true);
+      o(x0, y, wmax, 24, NHAT);
+      o(x0, y, wmax*M.toc[u]/TOI_DA*hien, 24, MAU[u]);
+      if (M.n > 0){
+        var tb = M.tong[u]/M.n, xt = x0 + wmax*tb/TOI_DA;
+        g.strokeStyle = MUC; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(xt, y - 4); g.lineTo(xt, y + 28); g.stroke();
+      }
+      if (hien > 0) chu(M.so[u] + ' blocks, ' + M.toc[u].toFixed(2) + ' Mbps', x0 + wmax + 40, y + 12, 15, MUC, 'left');
+      tong += M.toc[u];
+    }
+    if (hien > 0) chu('cell total ' + tong.toFixed(2) + ' Mbps', 960, y0 + 34, 15, MUC, 'left', true);
+    chu('black tick: average so far', 960, y0 + 72, 14, MO, 'left');
+    chu('full bar: 15 blocks, 64QAM', 960, y0 + 96, 14, MO, 'left');
+  }
+
+  function ve(){
+    g.clearRect(0, 0, W, H); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H);
+    chu('One LTE cell, downlink, 3 MHz', 30, 30, 17, MUC, 'left', true);
+    chu('Q = QPSK, 16 = 16QAM, 64 = 64QAM', 30, 160, 14, MO, 'left');
+    veTram(S.p); veBao(S.p); veBanDo(S.p); veToc(S.p);
+  }
+
+  // ---------------- dieu khien ----------------
+  var S = {i:0, p:0, cheDo:'tay', chay:true, toc:1, cho:0};
+  var ds = document.getElementById('ds');
+  BUOC.forEach(function(b, k){
+    var li = document.createElement('li'); li.textContent = b.ten; li.dataset.k = k;
+    li.onclick = function(){ chon(k); }; ds.appendChild(li);
+  });
+  function ghi(){
+    var t = S.i === 2 ? GHI_CHIA[M.ll] : BUOC[S.i].ghi;
+    document.getElementById('ghi').innerHTML = '<b>Subframe ' + (M.n + 1) + ', step ' + (S.i + 1) + '. '
+      + BUOC[S.i].ten + '.</b> ' + t;
+    document.querySelectorAll('ol.ds li').forEach(function(li){ li.classList.toggle('on', +li.dataset.k === S.i); });
+  }
+  function chon(k){
+    S.i = Math.max(0, Math.min(BUOC.length - 1, k)); S.p = 0; S.cho = 0; ghi();
+  }
+  function toi(){
+    if (S.i < BUOC.length - 1) chon(S.i + 1);
+    else { sangSubframe(); chon(0); }
+  }
+  // Mai chot 2026-12-13: hai che do tach rieng. "step by step": moi buoc chay
+  // mot lan roi dung, chi sang buoc sau khi bam next. "auto": tu sang buoc,
+  // co ba toc do va nut tam dung.
+  var bChay = document.getElementById('bChay');
+  function nutChay(){ bChay.textContent = S.chay ? 'pause' : 'play'; bChay.classList.toggle('on', !S.chay); }
+  function datCheDo(m){
+    S.cheDo = m; S.chay = true; S.cho = 0;
+    document.querySelectorAll('[data-mode]').forEach(function(b){ b.classList.toggle('on', b.dataset.mode === m); });
+    document.getElementById('nhomTu').style.display = m === 'tu' ? 'inline-flex' : 'none';
+    document.getElementById('cheDo').textContent = m === 'tu'
+      ? 'Auto: the steps and the subframes follow one another by themselves. Pause at any time.'
+      : 'Step by step: each step plays once and waits. Press next to go on; after step 6, next starts a new subframe.';
+    nutChay();
+  }
+  document.querySelectorAll('[data-mode]').forEach(function(b){ b.onclick = function(){ datCheDo(b.dataset.mode); }; });
+  bChay.onclick = function(){ S.chay = !S.chay; nutChay(); };
+  document.getElementById('bToi').onclick = toi;
+  document.getElementById('bLui').onclick = function(){ chon(S.i - 1); };
+  document.getElementById('bLai').onclick = function(){ chon(S.i); };
+  document.getElementById('bSau').onclick = function(){ sangSubframe(); chon(0); };
+  document.getElementById('bDau').onclick = function(){ khoiTao(); chon(0); };
+  document.querySelectorAll('[data-sp]').forEach(function(b){
+    b.onclick = function(){ S.toc = +b.dataset.sp;
+      document.querySelectorAll('[data-sp]').forEach(function(c){ c.classList.toggle('on', c === b); }); };
+  });
+  document.querySelectorAll('[data-ll]').forEach(function(b){
+    b.onclick = function(){
+      LL = b.dataset.ll;
+      document.querySelectorAll('[data-ll]').forEach(function(c){ c.classList.toggle('on', c === b); });
+      if (S.i <= 1) { chia(); }                          // chua chia thi chia lai ngay
+      ghi();
+    };
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowRight') toi();
+    if (e.key === 'ArrowLeft') chon(S.i - 1);
+  });
+  var lt = null;
+  function khung(ts){
+    if (lt === null) lt = ts;
+    var dt = Math.min(0.1, (ts - lt)/1000); lt = ts;
+    var tu = S.cheDo === 'tu', toc = tu ? S.toc : 1;
+    if (tu && !S.chay){ /* tam dung */ }
+    else if (S.p < 1) S.p = Math.min(1, S.p + dt/(DUR*toc));
+    else if (tu){ S.cho += dt; if (S.cho > 1.8*toc) toi(); }
+    ve();
+    requestAnimationFrame(khung);
+  }
+  if (!CanvasRenderingContext2D.prototype.roundRect){
+    CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+      this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r);
+      this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); return this; };
+  }
+  window.__OF = {S:S, M:M, ve:ve, chon:chon, toi:toi, sang:sangSubframe, BUOC:BUOC,
+    datLL:function(v){ LL = v; chia(); }, khoiTao:khoiTao};
+  khoiTao(); chon(0); datCheDo('tay');
+  requestAnimationFrame(khung);
+})();
+</script>
+
+<div data-tacgia="1" style="margin:28px 0 0;padding:16px 26px;border-top:1px solid #E4E8EF;background:#F7F9FC;font-family:Calibri,Segoe UI,system-ui,sans-serif;font-size:13.5px;line-height:1.7;color:#5A6272">
+<b style="color:#1A1F36">Dr Mai Tran</b><br>
+Faculty of Information Technology<br>
+University of Engineering and Technology, Vietnam National University<br>
+<a href="mailto:mai.tran@vnu.edu.vn" style="color:#5A6272">mai.tran@vnu.edu.vn</a>
+</div>
+</main>
+</body>
+</html>
